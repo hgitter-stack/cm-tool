@@ -1,0 +1,12 @@
+{
+  "name": "cm-tool-launcher",
+  "private": true,
+  "type": "module",
+  "description": "Startet das CM-Tool lokal: baut die App bei Bedarf und speichert alle Daten im Ordner data/.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server/start.mjs",
+    "dev": "node server/dev.mjs",
+    "test": "node --test server/*.test.mjs"
+  }
+}

@@ -1,0 +1,51 @@
+<app-back-link class="back" to="/decks" [label]="'Gespeicherte Decks' | t" />
+@if (notFound()) {
+  <div class="empty">
+    <h1 *appPageHeader>{{ 'Deck nicht gefunden' | t }}</h1>
+    <p>{{ 'Dieses gespeicherte Deck gibt es nicht mehr.' | t }}</p>
+    <a mat-stroked-button routerLink="/decks"><mat-icon class="rtl-flip">arrow_back</mat-icon>{{ 'Zu den gespeicherten Decks' | t }}</a>
+  </div>
+} @else if (ready()) {
+  @let d = deck();
+  <div class="layout">
+    <header class="head">
+      <div>
+        <div *appPageHeader>
+          <p class="eyebrow">{{ (id() ? 'Deck bearbeiten' : 'Neues Deck') | t }}</p>
+          <h1>{{ d.name }}</h1>
+        </div>
+        <p class="meta">{{ d.main.length }} Main · {{ d.extra.length }} Extra · {{ d.side.length }} Side</p>
+        @if (tags().length) {
+          <p class="tags">
+            @for (t of tags(); track t) {
+              <span class="tag">{{ t }}</span>
+            }
+          </p>
+        }
+      </div>
+      <div class="actions">
+        <button mat-stroked-button type="button" (click)="editMeta()"><mat-icon>edit</mat-icon>{{ 'Name und Tags' | t }}</button>
+        <button mat-flat-button type="button" (click)="save()" [disabled]="!!id() && !dirty()">
+          <mat-icon>{{ id() && !dirty() ? 'bookmark_added' : 'bookmark_add' }}</mat-icon>{{ (id() && !dirty() ? 'Gespeichert' : 'Speichern') | t }}
+        </button>
+      </div>
+    </header>
+
+    <div class="sections">
+      <app-deck-edit-bar class="edit-bar" [deck]="d" (edited)="applyEdit($event)" />
+      <div app-deck-list [deck]="d" [include]="include" [editing]="true" [warnings]="warnings()" (edited)="applyEdit($event)"></div>
+    </div>
+
+    <aside class="options">
+      <mat-card appearance="outlined" class="panel">
+        <h2>{{ 'Optionen' | t }}</h2>
+        <p class="hint">{{ 'Dieses Deck exportieren' | t }}</p>
+        <button mat-stroked-button type="button" (click)="downloadYdk()" [disabled]="!d.main.length && !d.extra.length && !d.side.length"><mat-icon>download</mat-icon>{{ 'Als .ydk herunterladen' | t }}</button>
+        <button mat-stroked-button type="button" (click)="copyYdke()" [disabled]="!d.main.length && !d.extra.length && !d.side.length"><mat-icon>link</mat-icon>{{ 'ydke-Link kopieren' | t }}</button>
+        <button mat-stroked-button type="button" (click)="downloadJson()"><mat-icon>data_object</mat-icon>{{ 'Als JSON-Sicherung' | t }}</button>
+        <p class="hint">{{ 'Weiter mit dem Deck' | t }}</p>
+        <button mat-stroked-button type="button" (click)="openInWants()" [disabled]="!d.main.length && !d.extra.length && !d.side.length"><mat-icon>style</mat-icon>{{ 'Wants-Liste erstellen' | t }}</button>
+      </mat-card>
+    </aside>
+  </div>
+}

@@ -1,0 +1,110 @@
+<div class="layout">
+  <header class="head">
+    <div>
+      <h1 *appPageHeader>{{ 'Sammlung' | t }}</h1>
+      @if (store.loaded()) {
+        <p class="meta num" aria-live="polite">{{ '{a} verschiedene Karten · {b} Karten gesamt' | t: { a: store.distinctCards(), b: store.totalCards() } }}</p>
+      }
+    </div>
+    <div class="actions">
+      <mat-button-toggle-group hideSingleSelectionIndicator [attr.aria-label]="'Ansicht' | t" [value]="view()" (change)="setView($event.value)">
+        <mat-button-toggle value="list" [aria-label]="'Liste' | t"><mat-icon>view_list</mat-icon></mat-button-toggle>
+        <mat-button-toggle value="grid" [aria-label]="'Raster' | t"><mat-icon>grid_view</mat-icon></mat-button-toggle>
+      </mat-button-toggle-group>
+      <button mat-icon-button type="button" [matMenuTriggerFor]="backupMenu" [attr.aria-label]="'Sicherung' | t" [disabled]="!!store.error()">
+        <mat-icon>more_vert</mat-icon>
+      </button>
+      <input #file type="file" accept=".json,application/json" hidden (change)="importBackup(file)" />
+      <mat-menu #backupMenu="matMenu">
+        <button mat-menu-item type="button" [disabled]="store.isEmpty()" (click)="exportBackup()"><mat-icon>download</mat-icon>{{ 'Sammlung exportieren' | t }}</button>
+        <button mat-menu-item type="button" (click)="file.click()"><mat-icon>upload</mat-icon>{{ 'Sammlung importieren' | t }}</button>
+      </mat-menu>
+    </div>
+  </header>
+
+  @if (store.error(); as err) {
+    <p class="warn" role="alert"><mat-icon aria-hidden="true">error</mat-icon>{{ err }}</p>
+  } @else {
+    <app-card-search [disabled]="!store.loaded()" (picked)="add($event)" />
+
+    @if (store.loaded() && store.isEmpty()) {
+      <p class="empty lead">{{ 'Noch keine Karten. Suche oben nach einer Karte, um sie hinzuzufügen.' | t }}</p>
+    } @else if (store.loaded()) {
+      <div class="toolbar">
+        <mat-form-field class="filter" subscriptSizing="dynamic">
+          <mat-icon matPrefix>filter_list</mat-icon>
+          <mat-label>{{ 'In der Sammlung filtern' | t }}</mat-label>
+          <input matInput type="search" [value]="query()" (input)="query.set($any($event.target).value)" />
+        </mat-form-field>
+        <mat-form-field class="sort" subscriptSizing="dynamic">
+          <mat-label>{{ 'Sortieren' | t }}</mat-label>
+          <mat-select [value]="sort()" (valueChange)="sort.set($event)">
+            @for (s of sorts; track s.value) {
+              <mat-option [value]="s.value">{{ s.label | t }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+        <mat-chip-listbox class="kinds" multiple [attr.aria-label]="'Nach Kartentyp filtern' | t">
+          @for (k of kindChips; track k.value) {
+            <mat-chip-option [selected]="kinds().includes(k.value)" (selectionChange)="$event.isUserInput && toggleKind(k.value)">{{ k.label | t }}</mat-chip-option>
+          }
+        </mat-chip-listbox>
+      </div>
+
+      <p class="sr-only" role="status">{{ '{m} von {n} Karten' | t: { m: rows().length, n: store.distinctCards() } }}</p>
+
+      @if (!rows().length) {
+        <div class="empty">
+          <p class="lead">{{ 'Keine Karten für diesen Filter.' | t }}</p>
+          @if (filtering()) {
+            <button mat-stroked-button type="button" (click)="resetFilter()"><mat-icon>filter_alt_off</mat-icon>{{ 'Filter zurücksetzen' | t }}</button>
+          }
+        </div>
+      } @else if (view() === 'list') {
+        <ul class="rows">
+          @for (c of rows(); track c.id) {
+            <li [class.miss]="c.name === undefined" [style.--stripe]="c.color">
+              @if (c.thumb) {
+                <img class="thumb" [src]="c.thumb" alt="" loading="lazy" width="34" height="50" (mouseenter)="showPreview(c.image, $event.currentTarget)" (mouseleave)="hidePreview()" />
+              } @else {
+                <span class="thumb empty-img" aria-hidden="true"></span>
+              }
+              <span class="qty">{{ c.count }}×</span>
+              <button type="button" class="name open" (click)="detail(c.id)">{{ c.name ?? ('Unbekannt' | t) }}</button>
+              <span class="type">{{ c.name === undefined ? c.id : c.type }}</span>
+              <ng-container *ngTemplateOutlet="stepper; context: { $implicit: c }" />
+            </li>
+          }
+        </ul>
+      } @else {
+        <ul class="grid">
+          @for (c of rows(); track c.id) {
+            <li [title]="c.name ?? c.id">
+              @if (c.thumb) {
+                <button type="button" class="open-art" [attr.aria-label]="'Details zu {name}' | t: { name: c.name ?? c.id }" (click)="detail(c.id)">
+                  <img [src]="c.thumb" [alt]="c.name ?? ('Unbekannte Karte' | t) + ' ' + c.id" loading="lazy" width="168" height="246" />
+                </button>
+              } @else {
+                <span class="noimg">{{ c.name ?? c.id }}</span>
+              }
+              <span class="badge">{{ c.count }}×</span>
+              <ng-container *ngTemplateOutlet="stepper; context: { $implicit: c }" />
+            </li>
+          }
+        </ul>
+      }
+    }
+  }
+</div>
+
+<ng-template #stepper let-c>
+  <span class="stepper">
+    <button mat-icon-button type="button" [attr.aria-label]="'Ein {name} weniger' | t: { name: c.name ?? c.id }" (click)="step(c.id, -1)"><mat-icon>remove</mat-icon></button>
+    <button mat-icon-button type="button" [attr.aria-label]="'Ein {name} mehr' | t: { name: c.name ?? c.id }" (click)="step(c.id, 1)"><mat-icon>add</mat-icon></button>
+    <button mat-icon-button type="button" [attr.aria-label]="'{name} entfernen' | t: { name: c.name ?? c.id }" (click)="remove(c.id)"><mat-icon>delete</mat-icon></button>
+  </span>
+</ng-template>
+
+@if (preview(); as p) {
+  <img class="preview" [src]="p.url" alt="" aria-hidden="true" [style.top.px]="p.top" [style.left.px]="p.left" />
+}

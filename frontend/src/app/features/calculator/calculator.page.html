@@ -1,0 +1,111 @@
+<div class="layout">
+  <div *appPageHeader>
+    <p class="eyebrow">{{ 'Rechner' | t }} · {{ (deck() ? (deckSource() === 'current' ? 'aus Wants-Tab' : 'gespeichertes Deck') : 'eigene Zahlen') | t }}</p>
+    <h1>{{ title() || ('Starthand-Rechner' | t) }}</h1>
+  </div>
+
+  <app-deck-picker [currentName]="currentName()" [value]="deckSource()" (valueChange)="deckSource.set($event)" />
+  @if (!deck()) {
+    <p class="hint">{{ 'Ohne Deck rechnest du mit eigenen Zahlen. Lade im Wants-Tab ein Deck oder wähle oben ein gespeichertes, dann kannst du Karten direkt anklicken.' | t }}</p>
+  }
+
+  <div class="toolbar" role="group" [attr.aria-label]="'Deck und Hand' | t">
+    <label class="field">
+      <span>{{ 'Deckgröße' | t }}</span>
+      <input class="ctl num" type="number" min="1" [max]="maxDeck" [value]="state().deckSize ?? ''" [placeholder]="placeholderDeckSize()" (change)="setDeckSize($any($event.target).value)" />
+    </label>
+    <label class="field">
+      <span>{{ 'Gezogene Karten' | t }}</span>
+      <input class="ctl num" type="number" min="1" [max]="maxDrawn" [value]="state().drawn" (change)="setDrawn($any($event.target).value)" />
+    </label>
+    <div class="quick">
+      <button mat-stroked-button type="button" [class.on]="state().drawn === 5" [attr.aria-pressed]="state().drawn === 5" (click)="setDrawn(5)">5 · {{ 'zuerst' | t }}</button>
+      <button mat-stroked-button type="button" [class.on]="state().drawn === 6" [attr.aria-pressed]="state().drawn === 6" (click)="setDrawn(6)">6 · {{ 'als Zweiter' | t }}</button>
+    </div>
+  </div>
+
+  <section class="result" aria-live="polite" [attr.aria-label]="'Ergebnis' | t">
+    @if (result().total !== null) {
+      <p class="big num">{{ pct(result().total!) }}</p>
+      <p class="sub">{{ 'Chance, dass deine Hand die Bedingungen erfüllt · {d} aus {n} Karten' | t: { d: result().drawn, n: result().deckSize ?? '' } }}</p>
+    } @else {
+      <p class="sub">{{ 'Lege unten eine Bedingung an, dann steht hier die Chance.' | t }}</p>
+    }
+  </section>
+
+  <div class="cols">
+    <section class="panel conditions" aria-labelledby="cond-title">
+      <h2 id="cond-title">{{ 'Bedingungen' | t }}</h2>
+      @for (block of state().blocks; track $index; let bi = $index) {
+        @if (bi > 0) {
+          <p class="joiner or">{{ 'ODER' | t }}</p>
+        }
+        <div class="block">
+          @for (c of block; track $index; let ci = $index) {
+            @if (ci > 0) {
+              <p class="joiner">{{ 'UND' | t }}</p>
+            }
+            <div class="cond">
+              <select class="ctl op" [attr.aria-label]="'Art' | t" (change)="setCondition(bi, ci, { op: opOf($any($event.target).value) })">
+                @for (o of ops; track o.value) {
+                  <option [value]="o.value" [selected]="o.value === c.op">{{ o.label | t }}</option>
+                }
+              </select>
+              <input class="ctl count num" type="number" min="0" [max]="maxDrawn" [attr.aria-label]="'Anzahl' | t" [value]="c.count" (change)="setCount(bi, ci, $any($event.target).value)" />
+              <select class="ctl grp" [attr.aria-label]="'Gruppe' | t" (change)="setCondition(bi, ci, { groupId: $any($event.target).value })">
+                @for (g of state().groups; track g.id; let gi = $index) {
+                  <option [value]="g.id" [selected]="g.id === c.groupId">{{ groupLabels()[gi] }}</option>
+                }
+              </select>
+              <button mat-icon-button type="button" [attr.aria-label]="'Bedingung entfernen' | t" (click)="removeCondition(bi, ci)"><mat-icon>close</mat-icon></button>
+            </div>
+          }
+          <button mat-button type="button" class="add" (click)="addCondition(bi)"><mat-icon>add</mat-icon>{{ 'UND-Bedingung' | t }}</button>
+        </div>
+      }
+      <button mat-stroked-button type="button" class="add-block" [disabled]="!state().groups.length" (click)="addCondition(state().blocks.length)">
+        <mat-icon>add</mat-icon>{{ (state().blocks.length ? 'ODER-Block' : 'Bedingung') | t }}
+      </button>
+    </section>
+
+    <section class="groups" aria-labelledby="groups-title">
+      <h2 id="groups-title">{{ 'Gruppen' | t }}</h2>
+      @for (g of state().groups; track g.id; let gi = $index) {
+        <article class="panel group">
+          <div class="group-head">
+            <input class="ctl name" type="text" maxlength="40" [placeholder]="'Name, z. B. Starter' | t" [attr.aria-label]="'Name der Gruppe' | t" [value]="g.name" (change)="renameGroup(gi, $any($event.target).value)" />
+            <span class="size num">{{ result().groupSizes[gi] }} {{ (result().groupSizes[gi] === 1 ? 'Karte' : 'Karten') | t }}</span>
+            <button mat-icon-button type="button" [attr.aria-label]="'Gruppe {name} entfernen' | t: { name: groupLabels()[gi] }" (click)="removeGroup(g.id)"><mat-icon>delete</mat-icon></button>
+          </div>
+
+          @if (deck() && deckCards().length) {
+            <details [open]="!g.cards.length && g.manual === null">
+              <summary>{{ 'Karten wählen ({n} gewählt)' | t: { n: g.cards.length } }}</summary>
+              <div class="chips">
+                @for (c of deckCards(); track c.id) {
+                  <button type="button" class="chip" [class.on]="g.cards.includes(c.id)" [attr.aria-pressed]="g.cards.includes(c.id)" [disabled]="g.manual !== null" (click)="toggleCard(gi, c.id)">
+                    <span class="num">{{ c.qty }}×</span> {{ c.label }}
+                  </button>
+                }
+              </div>
+            </details>
+          }
+          <label class="field inline">
+            <span>{{ 'Anzahl von Hand' | t }}</span>
+            <input class="ctl num small" type="number" min="0" [max]="maxDeck" [placeholder]="deck() ? ('auto' | t) : ''" [value]="g.manual ?? ''" (change)="setManual(gi, $any($event.target).value)" />
+          </label>
+
+          @if (result().distributions[gi]; as dist) {
+            <app-hit-chart [dist]="dist" [min]="g.chartMin" [name]="groupLabels()[gi]" />
+            <label class="atleast">
+              {{ 'mindestens' | t }}
+              <input class="ctl num small" type="number" min="0" [max]="maxDrawn" [attr.aria-label]="'Mindestanzahl' | t" [value]="g.chartMin" (change)="setChartMin(gi, $any($event.target).value)" />
+              <strong class="num">{{ pct(result().atLeast[gi]) }}</strong>
+            </label>
+          }
+        </article>
+      }
+      <button mat-stroked-button type="button" class="add-group" [disabled]="state().groups.length >= maxGroups" (click)="addGroup()"><mat-icon>add</mat-icon>{{ 'Gruppe' | t }}</button>
+    </section>
+  </div>
+</div>

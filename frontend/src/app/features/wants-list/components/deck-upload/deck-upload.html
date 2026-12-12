@@ -1,0 +1,10 @@
+<mat-icon class="icon" aria-hidden="true">upload_file</mat-icon>
+<strong>{{ '.ydk-Datei hierher ziehen' | t }}</strong>
+<span class="or">{{ 'oder' | t }}</span>
+<button mat-flat-button type="button" (click)="file.click()">{{ 'Datei auswählen' | t }}</button>
+<input #file type="file" accept=".ydk,.txt" hidden (change)="picked(file)" />
+<details>
+  <summary>{{ 'Stattdessen Text oder ydke://-Link einfügen' | t }}</summary>
+  <textarea #paste [attr.aria-label]="'Decktext oder ydke-Link' | t" [placeholder]="'#main\n46986414\n…  oder  ydke://…' | t"></textarea>
+  <button mat-stroked-button type="button" (click)="pasted(paste.value)">{{ 'Einlesen' | t }}</button>
+</details>

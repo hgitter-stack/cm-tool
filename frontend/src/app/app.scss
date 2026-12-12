@@ -1,0 +1,97 @@
+.shell { height: 100%; }
+mat-sidenav { width: 272px; border-inline-end: 1px solid var(--mat-sys-outline-variant); }
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--cm-space-2);
+  font: 700 var(--cm-text-h2) / var(--cm-leading-heading) var(--cm-font-brand);
+  letter-spacing: -0.01em;
+  padding: var(--cm-space-5) var(--cm-space-4) var(--cm-space-4);
+}
+.brand.small { padding: 0; font-size: var(--cm-text-lg); }
+/* card-back motif: a small gold diamond */
+.mark {
+  width: 14px;
+  height: 14px;
+  transform: rotate(45deg);
+  border-radius: 3px;
+  background: var(--mat-sys-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mat-sys-primary) 25%, transparent);
+}
+/* plain links instead of mat-nav-list, so the list module (and @angular/forms) stays out of the initial bundle */
+.side-nav { display: flex; flex-direction: column; gap: 2px; padding: 0 var(--cm-space-2); }
+.side-nav a {
+  display: flex;
+  align-items: center;
+  gap: var(--cm-space-4);
+  min-height: 48px;
+  padding: 0 var(--cm-space-4);
+  border-radius: var(--cm-radius-control);
+  color: var(--mat-sys-on-surface-variant);
+  text-decoration: none;
+  font: 600 var(--cm-text-body) / 1.2 var(--cm-font-body);
+}
+.side-nav a:hover { background: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent); color: var(--mat-sys-on-surface); }
+.side-nav a.active { background: color-mix(in srgb, var(--mat-sys-primary) 16%, transparent); color: var(--mat-sys-on-surface); }
+.side-nav a.active .mat-icon { color: var(--mat-sys-primary); }
+
+header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+mat-toolbar {
+  gap: var(--cm-space-2);
+  background: color-mix(in srgb, var(--mat-sys-surface) 88%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+/* page title in the toolbar; the h1 comes from the page (*appPageHeader) or the route title */
+.page-title { min-width: 0; flex: 0 1 auto; display: flex; flex-direction: column; justify-content: center; }
+.spacer { flex: 1; }
+.theme-toggle { width: 48px; height: 48px; }
+.lang-toggle { min-width: 0; height: 40px; padding: 0 var(--cm-space-3); font-weight: 600; letter-spacing: 0.04em; }
+.data-warn { color: var(--mat-sys-error); }
+.content { display: block; outline: none; }
+.handset .content { padding-bottom: var(--cm-bottom-nav-h); }
+
+.skip {
+  position: fixed;
+  z-index: 1000;
+  inset-inline-start: var(--cm-space-3);
+  top: var(--cm-space-3);
+  padding: var(--cm-space-3) var(--cm-space-4);
+  border-radius: var(--cm-radius-control);
+  background: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+.skip:focus-visible { transform: none; }
+
+.bottom-nav {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  height: var(--cm-bottom-nav-h);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--mat-sys-surface-container);
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+.bottom-nav a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: var(--cm-touch);
+  color: var(--mat-sys-on-surface-variant);
+  text-decoration: none;
+  font: 600 12px / 1.2 var(--cm-font-body);
+}
+.bottom-nav a .mat-icon { padding: 2px 16px; border-radius: 999px; box-sizing: content-box; }
+.bottom-nav a.active { color: var(--mat-sys-on-surface); }
+.bottom-nav a.active .mat-icon { background: color-mix(in srgb, var(--mat-sys-primary) 22%, transparent); color: var(--mat-sys-primary); }
+.bottom-nav a:focus-visible { outline-offset: -3px; border-radius: var(--cm-radius-control); }

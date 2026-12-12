@@ -1,0 +1,75 @@
+@if (deck(); as d) {
+  <div class="layout">
+    <div *appPageHeader>
+      <p class="eyebrow">{{ 'Testing' | t }} · {{ (fromSaved() ? 'gespeichertes Deck' : 'aus Wants-Tab') | t }}</p>
+      <h1>{{ title() }}</h1>
+    </div>
+
+    <app-deck-picker [currentName]="currentName()" [value]="deckSource()" (valueChange)="deckSource.set($event)" />
+
+    @if (d.main.length) {
+      <div class="toolbar" role="toolbar" [attr.aria-label]="'Testhand' | t">
+        <button mat-flat-button type="button" (click)="newHand()"><mat-icon>shuffle</mat-icon>{{ 'Neue Hand' | t }}</button>
+        <button mat-stroked-button type="button" class="plus" [disabled]="!restCount()" [attr.aria-label]="'Eine Karte mehr ziehen' | t" (click)="drawOne()">+1</button>
+        <p class="count num" aria-live="polite">{{ (hand().length === 1 ? '1 Karte auf der Hand · {r} im Deck' : '{n} Karten auf der Hand · {r} im Deck') | t: { n: hand().length, r: restCount() } }}</p>
+      </div>
+
+      <div class="board">
+        <section class="rest" aria-labelledby="rest-title">
+          <h2 id="rest-title">{{ 'Übrige Karten' | t }} <span class="sub num">{{ restCount() }}</span></h2>
+          @for (g of restGroups(); track g.label) {
+            <h3 class="group">{{ g.label | t }} <span class="sub num">{{ g.qty }}</span></h3>
+            <ul class="rows">
+              @for (c of g.rows; track c.id) {
+                <li [style.--stripe]="c.color">
+                  @if (c.thumb) {
+                    <img class="thumb" [src]="c.thumb" alt="" loading="lazy" width="34" height="50" (mouseenter)="showPreview(c.image, $event.currentTarget)" (mouseleave)="hidePreview()" />
+                  } @else {
+                    <span class="thumb empty" aria-hidden="true"></span>
+                  }
+                  <span class="qty num">{{ c.qty }}×</span>
+                  <button type="button" class="name open" [class.miss]="c.name === undefined" (click)="detail(c.id)">{{ c.name ?? ('Unbekannt ({id})' | t: { id: c.id }) }}</button>
+                </li>
+              }
+            </ul>
+          } @empty {
+            <p class="none">{{ 'Keine Karten mehr im Deck.' | t }}</p>
+          }
+        </section>
+
+        <section class="hand" aria-labelledby="hand-title">
+          <h2 id="hand-title">{{ 'Hand' | t }} <span class="sub num">{{ hand().length }}</span></h2>
+          <ol class="cards">
+            @for (c of hand(); track $index) {
+              <li>
+                <button type="button" class="open-art" [attr.aria-label]="'Details zu {name}' | t: { name: c.name }" (click)="detail(c.id)">
+                  @if (c.image) {
+                    <img [src]="c.image" alt="" width="168" height="245" />
+                  } @else {
+                    <span class="img empty" aria-hidden="true"></span>
+                  }
+                </button>
+                <span class="card-name">{{ c.name }}</span>
+              </li>
+            }
+          </ol>
+        </section>
+      </div>
+    } @else {
+      <p class="none">{{ 'Dieses Deck hat kein Main Deck, aus dem man ziehen könnte.' | t }}</p>
+    }
+  </div>
+} @else {
+  <div class="empty">
+    <h2 class="empty-title">{{ 'Noch kein Deck gewählt' | t }}</h2>
+    <p>
+      {{ (hasSaved() ? 'Lade zuerst im Wants-Tab ein Deck oder wähle unten ein gespeichertes Deck. Hier ziehst du dann Testhände aus dem Main Deck.' : 'Lade zuerst im Wants-Tab ein Deck. Hier ziehst du dann Testhände aus dem Main Deck.') | t }}
+    </p>
+    <a mat-flat-button routerLink="/deck"><mat-icon>style</mat-icon>{{ 'Zum Wants-Tab' | t }}</a>
+    <app-deck-picker class="picker" [currentName]="currentName()" [value]="deckSource()" (valueChange)="deckSource.set($event)" />
+  </div>
+}
+
+@if (preview(); as p) {
+  <img class="preview" [src]="p.url" alt="" aria-hidden="true" [style.top.px]="p.top" [style.left.px]="p.left" />
+}

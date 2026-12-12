@@ -1,0 +1,69 @@
+:host { display: block; container-type: inline-size; }
+.detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'head' 'main' 'export';
+  gap: var(--cm-space-4);
+}
+@container (min-width: 900px) {
+  .detail { grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); grid-template-areas: 'head head' 'main export'; }
+  .export { position: sticky; top: calc(64px + var(--cm-space-4)); }
+}
+.head { grid-area: head; }
+.main { grid-area: main; display: flex; flex-direction: column; gap: var(--cm-space-3); min-width: 0; }
+.export { grid-area: export; }
+
+.title-row { display: flex; align-items: center; gap: var(--cm-space-1); margin-top: var(--cm-space-2); }
+h2 { margin: 0; outline: none; font: 700 var(--cm-text-h2, 1.5rem) / var(--cm-leading-heading) var(--cm-font-brand); text-wrap: balance; }
+.name-input {
+  flex: 1; min-width: 0; min-height: var(--cm-touch); padding: 0 var(--cm-space-2);
+  font: 700 var(--cm-text-h2, 1.5rem) var(--cm-font-brand); color: inherit; background: transparent;
+  border: 1px solid var(--mat-sys-outline); border-radius: var(--cm-radius-control);
+}
+.meta { margin: var(--cm-space-1) 0 0; color: var(--mat-sys-on-surface-variant); font-size: var(--cm-text-sm); }
+.meta a { color: var(--mat-sys-primary); }
+.mono { font-family: var(--cm-font-mono); font-weight: 600; }
+.bar { height: 4px; margin-top: var(--cm-space-2); border-radius: 2px; background: var(--mat-sys-outline-variant); overflow: hidden; }
+.bar span { display: block; height: 100%; background: var(--mat-sys-primary); }
+
+.actions { display: flex; flex-wrap: wrap; gap: var(--cm-space-2); }
+.confirm {
+  padding: var(--cm-space-3); border: 1px solid var(--mat-sys-outline-variant); border-radius: var(--cm-radius-control);
+  background: var(--mat-sys-surface-container);
+}
+.confirm p { margin: 0 0 var(--cm-space-2); }
+.confirm-actions { display: flex; flex-wrap: wrap; gap: var(--cm-space-2); }
+.empty { color: var(--mat-sys-on-surface-variant); }
+
+.rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.row {
+  display: flex; align-items: center; gap: var(--cm-space-2); min-height: 56px;
+  padding: var(--cm-space-1) var(--cm-space-2); border-bottom: 1px solid var(--mat-sys-outline-variant);
+  border-inline-start: 3px solid var(--stripe, transparent);
+}
+.row.ticked .name { color: var(--mat-sys-on-surface-variant); }
+.thumb { width: 34px; height: 50px; object-fit: cover; border-radius: 3px; flex: none; }
+.empty-thumb { background: var(--mat-sys-surface-container-high); }
+.names { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.en, .sub { font-size: var(--cm-text-sm); color: var(--mat-sys-on-surface-variant); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.got, .qty { display: inline-flex; align-items: center; flex: none; }
+.got { color: var(--mat-sys-primary); }
+.got-n { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.1; min-width: 3.2em; }
+.cap { font-size: 11px; color: var(--mat-sys-on-surface-variant); }
+.done-title { margin: var(--cm-space-4) 0 0; font: 600 var(--cm-text-sm) var(--cm-font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--mat-sys-on-surface-variant); }
+.done .row { opacity: 0.75; }
+.strike { text-decoration: line-through; }
+.done-icon { color: var(--mat-sys-primary); flex: none; }
+.export-note { margin: 0; font-size: var(--cm-text-sm); color: var(--mat-sys-on-surface-variant); }
+.missing p { color: var(--mat-sys-on-surface-variant); }
+
+@media (max-width: 560px) {
+  .row { flex-wrap: wrap; }
+  .names { flex-basis: calc(100% - 120px); }
+  .got, .qty { margin-inline-start: auto; }
+}
+/* card name as a button: plain text look, keyboard focus ring */
+.open { all: unset; cursor: pointer; border-radius: 4px; }
+.open.name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.open:focus-visible { outline: 3px solid var(--mat-sys-primary); outline-offset: 2px; }

@@ -1,0 +1,31 @@
+<mat-card appearance="outlined">
+  <mat-card-header>
+    <mat-card-title>{{ 'Für Cardmarket' | t }}</mat-card-title>
+  </mat-card-header>
+  <mat-card-content>
+    @if (showOptions()) {
+      <fieldset class="opts">
+        <legend>{{ 'In die Liste' | t }}</legend>
+        @for (o of options; track o.key) {
+          <mat-checkbox [checked]="include()[o.key]" (change)="setInclude(o.key, $event.checked)">{{ o.label }}</mat-checkbox>
+        }
+      </fieldset>
+      <mat-checkbox class="merge" [checked]="merge()" (change)="merge.set($event.checked)">{{ 'Doppelte zusammenfassen' | t }}</mat-checkbox>
+    }
+    <!-- extra options from the host page, e.g. the Wants tab's "Nur fehlende Karten" -->
+    <ng-content />
+    <textarea #txt class="txt" readonly [attr.aria-label]="'Liste für Cardmarket' | t" [value]="text()"></textarea>
+    <div class="actions">
+      <button mat-flat-button type="button" (click)="copy(txt)"><mat-icon>content_copy</mat-icon>{{ 'Liste kopieren' | t }}</button>
+      <a mat-stroked-button href="https://www.cardmarket.com/de/YuGiOh/Wants" target="_blank" rel="noopener">
+        {{ 'Cardmarket Wants öffnen' | t }} <mat-icon iconPositionEnd>open_in_new</mat-icon>
+      </a>
+      <span class="copied" aria-live="polite">{{ copied() | t }}</span>
+    </div>
+    <ol class="steps">
+      <li>{{ 'Bei Cardmarket eine neue Wants-Liste anlegen (oder eine bestehende öffnen).' | t }}</li>
+      <li>{{ 'Die kopierte Liste ins Decklisten-Feld einfügen.' | t }}</li>
+      <li>{{ 'Auf den grünen „Add“-Button klicken. Cardmarket zeigt danach an, was nicht erkannt wurde.' | t }}</li>
+    </ol>
+  </mat-card-content>
+</mat-card>

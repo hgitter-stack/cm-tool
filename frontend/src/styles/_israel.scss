@@ -1,0 +1,111 @@
+// Israel design of the hidden Yiddish mode (html[lang='yi'], set by LanguageService).
+// Flag blue and white, always light, Rubik, a field of small stars, flag stripes on the toolbar,
+// Star of David as logo, menorah at the bottom. Templates: app.html (flag, footer); favicon: core/theme/israel.ts.
+@use '@angular/material' as mat;
+
+$blue: #0038b8;
+$star-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%230038b8' stroke-opacity='.13' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M28 18l8.66 15H19.34z'/%3E%3Cpath d='M28 38l-8.66-15h17.32z'/%3E%3C/g%3E%3C/svg%3E");
+$star-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%23000' stroke-width='6' stroke-linejoin='round'%3E%3Cpath d='M32 6l22.5 39h-45z'/%3E%3Cpath d='M32 58L9.5 19h45z'/%3E%3C/g%3E%3C/svg%3E");
+
+// Rubik, only fetched by the browser once the Yiddish mode uses it (Hebrew and Latin subsets).
+@each $weight in (400, 700) {
+  @font-face {
+    font-family: 'Rubik';
+    font-style: normal;
+    font-display: swap;
+    font-weight: $weight;
+    src: url('/fonts/rubik/rubik-hebrew-#{$weight}-normal.woff2') format('woff2');
+    unicode-range: U+0307-0308, U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F;
+  }
+  @font-face {
+    font-family: 'Rubik';
+    font-style: normal;
+    font-display: swap;
+    font-weight: $weight;
+    src: url('/fonts/rubik/rubik-latin-#{$weight}-normal.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  }
+}
+
+html[lang='yi'] {
+  color-scheme: light; // no dark mode in the Israel design
+  @include mat.theme((
+    color: (primary: mat.$blue-palette, tertiary: mat.$azure-palette, theme-type: light),
+    typography: (brand-family: 'Rubik', plain-family: 'Rubik'),
+  ));
+  --mat-sys-primary: #{$blue};
+  --mat-sys-surface: #fff;
+  --cm-il-blue: #{$blue};
+  --cm-font-brand: 'Rubik', system-ui, sans-serif;
+  --cm-font-body: 'Rubik', system-ui, sans-serif;
+
+  // a field of small blue stars behind every page
+  .mat-drawer-content {
+    background-color: #fff;
+    background-image: $star-tile;
+    background-attachment: local;
+  }
+  mat-sidenav {
+    background: linear-gradient(#fff, color-mix(in srgb, #{$blue} 7%, #fff));
+    border-inline-end: 4px solid $blue !important; // beats the shell's scoped rule
+  }
+
+  // the flag: blue stripe, white, toolbar, white, blue stripe
+  app-root mat-toolbar {
+    background: #fff;
+    backdrop-filter: none;
+    border-top: 10px solid $blue;
+    border-bottom: 10px solid $blue;
+    box-shadow: inset 0 8px 0 #fff, inset 0 -8px 0 #fff, 0 4px 16px color-mix(in srgb, #{$blue} 25%, transparent);
+  }
+  app-root .bottom-nav { border-top: 6px solid $blue; }
+  app-root .page-title h1 { color: $blue; }
+
+  // Star of David instead of the gold diamond
+  app-root .mark {
+    width: 30px;
+    height: 30px;
+    transform: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: $blue;
+    mask: $star-mask center / contain no-repeat;
+  }
+  app-root .brand { color: $blue; }
+
+  // !important: the shell's scoped .side-nav a.active rule is more specific
+  app-root .side-nav a.active {
+    background: $blue !important;
+    color: #fff !important;
+    .mat-icon { color: #fff !important; }
+  }
+
+  // prices tab: "€1.25 · ₪4.69" needs more room than the euro amount alone, and a gap before the Cardmarket button
+  [app-price-list] li { grid-template-columns: auto minmax(0, 1fr) auto 6.5em 11em 40px; }
+  [app-price-list] li .line { padding-inline-end: var(--cm-space-3); }
+  @media (max-width: 560px) {
+    [app-price-list] li { grid-template-columns: auto minmax(0, 1fr) auto; }
+  }
+
+  // flag and "DE" on one line, centred like the other toolbar icons
+  app-root .lang-toggle .mdc-button__label { display: inline-flex; align-items: center; }
+  app-root .il-flag {
+    display: block;
+    width: 26px;
+    height: 19px;
+    margin-inline-end: var(--cm-space-2);
+    border: 1px solid color-mix(in srgb, #{$blue} 30%, transparent);
+    border-radius: 2px;
+  }
+
+  app-root .il-footer {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--cm-space-1);
+    padding: var(--cm-space-6) 0 var(--cm-space-7);
+    color: $blue;
+    font: 700 var(--cm-text-lg) / 1 var(--cm-font-brand);
+    svg { width: 96px; height: auto; }
+  }
+}

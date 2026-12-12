@@ -1,0 +1,53 @@
+:host { display: block; padding: var(--cm-space-5) clamp(var(--cm-space-4), 4vw, var(--cm-space-7)) var(--cm-space-7); }
+@media (max-width: 560px) { :host { padding-inline: var(--cm-space-3); } .head .actions, .head button { width: 100%; } }
+h1 { outline: none; margin: 0; font: 700 var(--cm-text-h1) / var(--cm-leading-heading) var(--cm-font-brand); text-wrap: balance; }
+
+.empty { max-width: 720px; margin: var(--cm-space-6) auto 0; }
+.empty p { color: var(--mat-sys-on-surface-variant); max-width: 62ch; margin: var(--cm-space-3) 0 var(--cm-space-5); }
+.busy { opacity: 0.6; pointer-events: none; }
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+  grid-template-areas: 'head head' 'sections export';
+  gap: var(--cm-space-5);
+  align-items: start;
+  max-width: 1320px;
+  margin: 0 auto;
+}
+.head { grid-area: head; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--cm-space-4); }
+.eyebrow { margin: 0 0 var(--cm-space-1); font: 600 var(--cm-text-sm) var(--cm-font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--mat-sys-primary); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--cm-space-3); }
+.meta { margin: var(--cm-space-2) 0 0; color: var(--mat-sys-on-surface-variant); }
+.sections { grid-area: sections; }
+/* toolbar (64px) is sticky in the same scroll container */
+.export { grid-area: export; position: sticky; top: calc(64px + var(--cm-space-4)); }
+
+@media (max-width: 1000px) {
+  .layout { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'sections' 'export'; }
+  .export { position: static; }
+}
+
+/* projected into the export panel */
+.missing { display: flex; flex-direction: column; gap: var(--cm-space-1); }
+.missing span { align-self: flex-start; }
+.missing-count { margin: 0; font: 600 var(--cm-text-sm) var(--cm-font-mono); color: var(--mat-sys-on-surface-variant); }
+.empty .or-new { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cm-space-2); margin-top: var(--cm-space-4); }
+
+/* Blitz | Meine Listen */
+.modes {
+  display: flex; width: fit-content; max-width: 1320px; margin: 0 auto var(--cm-space-5);
+  border: 1px solid var(--mat-sys-outline-variant); border-radius: 999px; padding: 3px;
+}
+.modes a {
+  display: inline-flex; align-items: center; gap: var(--cm-space-1); min-height: 40px; padding: 0 var(--cm-space-4);
+  border-radius: 999px; color: var(--mat-sys-on-surface-variant); text-decoration: none; font: 600 var(--cm-text-sm) var(--cm-font-body);
+}
+.modes a mat-icon { font-size: 18px; width: 18px; height: 18px; }
+.modes a:hover { color: var(--mat-sys-on-surface); }
+.modes a.on { background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); }
+.modes a:focus-visible { outline: 2px solid var(--mat-sys-primary); outline-offset: 2px; }
+.my-lists { display: block; max-width: 1320px; margin: 0 auto; }
+.loading { color: var(--mat-sys-on-surface-variant); }
+/* empty state: the toolbar holds the page h1, this keeps the old big heading look */
+.empty-title { margin: 0; font: 700 var(--cm-text-h1) / var(--cm-leading-heading) var(--cm-font-brand); text-wrap: balance; }

@@ -1,0 +1,127 @@
+@if (deck(); as d) {
+  <div class="layout">
+    <header class="head">
+      <div *appPageHeader>
+        <p class="eyebrow">{{ 'Preise' | t }} · {{ (fromSaved() ? 'gespeichertes Deck' : 'aus Wants-Tab') | t }}</p>
+        <h1>{{ title() }}</h1>
+      </div>
+      @if (totals(); as t) {
+        <div class="total" aria-live="polite">
+          <p class="label">{{ 'Richtwert YGOPRODeck' | t }}</p>
+          <p class="big num">{{ t.selectedCents | money }}</p>
+          <p class="of">{{ 'für {m} von {n} Karten' | t: { m: t.selectedCards, n: t.totalCards } }}</p>
+          <p class="meta num">{{ 'gesamtes Deck:' | t }} {{ t.totalCents | money }}</p>
+        </div>
+      }
+    </header>
+
+    <app-deck-picker [currentName]="currentName()" [value]="deckSource()" (valueChange)="deckSource.set($event)" />
+
+    <div class="notes">
+      <p class="source">
+        <mat-icon aria-hidden="true">info</mat-icon>
+        @if (stamp(); as s) {
+          {{ 'Richtwert: günstigster Cardmarket-Preis über alle Versionen laut YGOPRODeck, Stand {s}. Nicht nach Set oder Print filterbar und kann japanische Prints enthalten. Liegt er unter einem Drittel des TCGplayer-Preises (nur TCG-Prints), zählt der umgerechnete TCGplayer-Preis. Die Filter unten gelten nur für die Cardmarket-Links.' | t: { s } }}
+        } @else {
+          {{ (loading() ? 'Preise werden geladen…' : 'Noch keine Preise geladen.') | t }}
+        }
+      </p>
+      <button mat-stroked-button type="button" [disabled]="loading()" (click)="refresh(true)">
+        <mat-icon>refresh</mat-icon>{{ 'Preise aktualisieren' | t }}
+      </button>
+      @if (totals()?.notTcg; as ocg) {
+        <p class="warn info" role="status">
+          <mat-icon aria-hidden="true">block</mat-icon>
+          {{ (ocg === 1 ? '1 Karte ist nicht im TCG erschienen und zählt nicht mit' : '{n} Karten sind nicht im TCG erschienen und zählen nicht mit') | t: { n: ocg } }}
+        </p>
+      }
+      @if (totals()?.replaced; as rep) {
+        <p class="warn info" role="status">
+          <mat-icon aria-hidden="true">swap_horiz</mat-icon>
+          {{ (rep === 1 ? '1 Karte hat vermutlich einen JP-Print als Cardmarket-Preis und zählt mit dem TCGplayer-Preis, umgerechnet mit {rate}' : '{n} Karten haben vermutlich einen JP-Print als Cardmarket-Preis und zählen mit dem TCGplayer-Preis, umgerechnet mit {rate}') | t: { n: rep, rate: rateText() } }}
+        </p>
+      }
+      @if (totals()?.missingPrice; as miss) {
+        <p class="warn" role="status">
+          <mat-icon aria-hidden="true">warning</mat-icon>
+          {{ (miss === 1 ? '1 Karte ohne Preis, Summe ist unvollständig' : '{n} Karten ohne Preis, Summe ist unvollständig') | t: { n: miss } }}
+        </p>
+      }
+    </div>
+
+    <fieldset class="filters">
+      <legend>{{ 'Filter für die Cardmarket-Links' | t }}</legend>
+      @for (f of filterOptions; track f.key) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>{{ f.label | t }}</mat-label>
+          <mat-select [value]="filters()[f.key]" (selectionChange)="setFilter(f.key, $event.value)">
+            <mat-option [value]="null">{{ f.any | t }}</mat-option>
+            @for (o of f.options; track o.id) {
+              <mat-option [value]="o.id">{{ o.label | t }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      }
+    </fieldset>
+
+    <div class="toolbar" role="toolbar" [attr.aria-label]="'Auswahl' | t">
+      <button mat-button type="button" (click)="setAll(true)">{{ 'Alle anwählen' | t }}</button>
+      <button mat-button type="button" (click)="setAll(false)">{{ 'Alle abwählen' | t }}</button>
+      <button
+        mat-button
+        type="button"
+        [disabled]="!owned.available"
+        disabledInteractive
+        [matTooltip]="(owned.available ? 'Zieht ab, was in deiner Sammlung ist' : 'Deine Sammlung ist leer') | t"
+        (click)="deselectOwned()"
+      >
+        <mat-icon>inventory_2</mat-icon>{{ 'Was ich habe abwählen' | t }}
+      </button>
+      @if (i18n.rtl()) {
+        <button mat-flat-button type="button" class="free" (click)="allFree()"><mat-icon>money_off</mat-icon>{{ 'Alles auf 0 €' | t }}</button>
+        @if (overrides().size) {
+          <button mat-button type="button" (click)="resetPrices()"><mat-icon>undo</mat-icon>{{ 'Echte Preise' | t }}</button>
+        }
+      }
+      <mat-button-toggle-group
+        class="sort"
+        hideSingleSelectionIndicator
+        [attr.aria-label]="'Sortierung' | t"
+        [value]="sort()"
+        (change)="sort.set($event.value)"
+      >
+        <mat-button-toggle value="deck">{{ 'Deck-Reihenfolge' | t }}</mat-button-toggle>
+        <mat-button-toggle value="price">{{ 'Preis absteigend' | t }}</mat-button-toggle>
+        <mat-button-toggle value="name">Name</mat-button-toggle>
+      </mat-button-toggle-group>
+      <button mat-flat-button type="button" class="wants" [disabled]="!totals()?.selectedCards" (click)="openWants()">
+        <mat-icon>playlist_add</mat-icon>{{ 'Wants-Liste erstellen' | t }}
+      </button>
+    </div>
+
+    @if (totals(); as t) {
+      <div
+        app-price-list
+        [deck]="d"
+        [prices]="shownPrices()"
+        [editable]="i18n.rtl()"
+        (priceChange)="setPrice($event.id, $event.eur)"
+        [totals]="t"
+        [sort]="sort()"
+        [filters]="filters()"
+        [usdEur]="usdEur().rate"
+        [selection]="selection()!"
+        (selectionChange)="selection.set($event)"
+      ></div>
+    }
+  </div>
+} @else {
+  <div class="empty">
+    <h2 class="empty-title">{{ 'Noch kein Deck geladen' | t }}</h2>
+    <p>
+      {{ (hasSaved() ? 'Lade zuerst im Wants-Tab ein Deck oder wähle unten ein gespeichertes Deck. Hier siehst du dann, was es bei Cardmarket kostet und was du davon noch kaufen musst.' : 'Lade zuerst im Wants-Tab ein Deck. Hier siehst du dann, was es bei Cardmarket kostet und was du davon noch kaufen musst.') | t }}
+    </p>
+    <a mat-flat-button routerLink="/deck"><mat-icon>style</mat-icon>{{ 'Zum Wants-Tab' | t }}</a>
+    <app-deck-picker class="picker" [currentName]="currentName()" [value]="deckSource()" (valueChange)="deckSource.set($event)" />
+  </div>
+}

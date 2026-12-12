@@ -1,0 +1,112 @@
+<a class="skip" href="#inhalt" (click)="skipToContent(main, $event)">{{ 'Zum Inhalt springen' | t }}</a>
+<mat-sidenav-container class="shell" [class.handset]="isHandset()">
+  <mat-sidenav mode="side" [opened]="!isHandset()" role="navigation" [attr.aria-label]="'Hauptnavigation' | t">
+    <div class="brand"><span class="mark" aria-hidden="true"></span>CM-Tool</div>
+    <div class="side-nav">
+      @for (item of nav; track item.path) {
+        <a
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          #rla="routerLinkActive"
+          [attr.aria-current]="rla.isActive ? 'page' : null"
+        >
+          <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
+          <span class="label">{{ item.label | t }}</span>
+        </a>
+      }
+    </div>
+  </mat-sidenav>
+
+  <mat-sidenav-content>
+    <header>
+    <mat-toolbar>
+      @let headerTpl = pageHeader.template();
+      @if (isHandset() && !headerTpl && !routeTitle()) {
+        <div class="brand small"><span class="mark" aria-hidden="true"></span>CM-Tool</div>
+      }
+      <div class="page-title">
+        @if (headerTpl) {
+          <ng-container [ngTemplateOutlet]="headerTpl" />
+        } @else if (routeTitle()) {
+          <h1>{{ routeTitle() | t }}</h1>
+        }
+      </div>
+      <span class="spacer"></span>
+      <a
+        mat-icon-button
+        routerLink="/daten"
+        [class.data-warn]="storageMode.mode() === 'browser'"
+        [attr.aria-label]="(storageMode.mode() === 'server' ? 'Daten und Sicherung' : 'Daten und Sicherung: Daten nur in diesem Browser') | t"
+        [attr.title]="(storageMode.mode() === 'server' ? 'Daten & Sicherung' : 'Daten nur in diesem Browser gespeichert') | t"
+      >
+        <mat-icon>{{ storageMode.mode() === 'server' ? 'save' : 'warning' }}</mat-icon>
+      </a>
+      @let other = i18n.lang() !== 'de';
+      <button
+        mat-button
+        class="lang-toggle"
+        [attr.aria-label]="other ? 'Auf Deutsch umschalten' : 'Switch to English'"
+        [attr.title]="other ? 'Auf Deutsch umschalten' : 'Switch to English'"
+        [attr.lang]="other ? 'de' : 'en'"
+        (click)="i18n.toggle()"
+      >
+        @if (i18n.rtl()) {
+          <svg class="il-flag" viewBox="0 0 220 160" aria-hidden="true">
+            <rect width="220" height="160" fill="#fff" />
+            <rect y="15" width="220" height="25" fill="#0038b8" />
+            <rect y="120" width="220" height="25" fill="#0038b8" />
+            <g fill="none" stroke="#0038b8" stroke-width="7"><path d="M110 50l26 45H84z" /><path d="M110 110L84 65h52z" /></g>
+          </svg>
+        } @else {
+          <mat-icon>translate</mat-icon>
+        }{{ other ? 'DE' : 'EN' }}
+      </button>
+      @if (!i18n.rtl()) {
+        @let dark = theme.theme() === 'dark';
+        <button
+          mat-icon-button
+          class="theme-toggle"
+          [attr.aria-label]="(dark ? 'Helles Design' : 'Dunkles Design') | t"
+          [attr.title]="(dark ? 'Helles Design' : 'Dunkles Design') | t"
+          (click)="theme.toggle()"
+        >
+          <mat-icon>{{ dark ? 'light_mode' : 'dark_mode' }}</mat-icon>
+        </button>
+      }
+    </mat-toolbar>
+    </header>
+    <main #main id="inhalt" class="content" tabindex="-1"><router-outlet /></main>
+    @if (i18n.rtl()) {
+      <footer class="il-footer" aria-hidden="true">
+        <svg viewBox="0 0 120 84">
+          <g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round">
+            <path d="M60 14v52M24 14a36 36 0 0 0 72 0M36 14a24 24 0 0 0 48 0M48 14a12 12 0 0 0 24 0" />
+            <path d="M40 80h40l-8-14H48z" fill="currentColor" />
+          </g>
+          <g fill="currentColor">
+            @for (x of [24, 36, 48, 60, 72, 84, 96]; track x) {
+              <ellipse [attr.cx]="x" cy="6" rx="3" ry="5" />
+            }
+          </g>
+        </svg>
+        <span>שלום</span>
+      </footer>
+    }
+  </mat-sidenav-content>
+</mat-sidenav-container>
+
+@if (isHandset()) {
+  <nav class="bottom-nav" [attr.aria-label]="'Hauptnavigation' | t">
+    @for (item of nav; track item.path) {
+      <a
+        [routerLink]="item.path"
+        routerLinkActive="active"
+        #rla="routerLinkActive"
+        [attr.aria-current]="rla.isActive ? 'page' : null"
+      >
+        <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
+        <span>{{ item.short | t }}</span>
+      </a>
+    }
+  </nav>
+}

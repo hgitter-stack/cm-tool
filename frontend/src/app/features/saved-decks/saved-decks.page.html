@@ -1,0 +1,107 @@
+<div class="layout">
+  <header class="head">
+    <h1 *appPageHeader>{{ 'Gespeicherte Decks' | t }}</h1>
+    <div class="actions">
+      <input #file type="file" accept=".json,.ydk,application/json" multiple hidden (change)="importFiles(file)" />
+      <button mat-stroked-button type="button" (click)="file.click()" [disabled]="!!store.error()"><mat-icon>upload</mat-icon>{{ 'Importieren' | t }}</button>
+      <a mat-flat-button routerLink="/decks/neu"><mat-icon>add</mat-icon>{{ 'Deck erstellen' | t }}</a>
+      <button mat-stroked-button type="button" (click)="exportAll()" [disabled]="!store.decks().length"><mat-icon>download</mat-icon>{{ 'Alle exportieren' | t }}</button>
+    </div>
+  </header>
+
+  @if (store.error(); as err) {
+    <p class="warn" role="alert"><mat-icon aria-hidden="true">error</mat-icon>{{ err }}</p>
+  } @else if (store.loaded() && !store.decks().length) {
+    <div class="empty">
+      <p class="lead">{{ 'Noch keine Decks gespeichert.' | t }}</p>
+      <p>{{ 'Erstelle ein Deck mit „Deck erstellen“, speichere eins im' | t }} <a routerLink="/deck">{{ 'Wants-Tab' | t }}</a> {{ 'mit „Deck speichern“ oder hole Decks aus einer Sicherung oder aus .ydk-Dateien.' | t }}</p>
+      <button mat-stroked-button type="button" (click)="file.click()"><mat-icon>upload</mat-icon>{{ 'Importieren' | t }}</button>
+    </div>
+  } @else if (store.loaded()) {
+    <div class="toolbar">
+      <mat-form-field class="search" subscriptSizing="dynamic">
+        <mat-icon matPrefix>search</mat-icon>
+        <mat-label>{{ 'Suchen' | t }}</mat-label>
+        <input matInput type="search" [value]="store.query()" (input)="store.query.set($any($event.target).value)" />
+      </mat-form-field>
+      <mat-form-field class="sort" subscriptSizing="dynamic">
+        <mat-label>{{ 'Sortieren' | t }}</mat-label>
+        <mat-select [value]="store.sort()" (valueChange)="store.sort.set($event)">
+          @for (s of sorts; track s.value) {
+            <mat-option [value]="s.value">{{ s.label | t }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      @if (store.allTags().length) {
+        <mat-chip-listbox class="tags" multiple [attr.aria-label]="'Nach Tags filtern' | t">
+          @for (t of store.allTags(); track t) {
+            <mat-chip-option [selected]="store.selectedTags().includes(t)" (selectionChange)="$event.isUserInput && toggleTag(t)">{{ t }}</mat-chip-option>
+          }
+        </mat-chip-listbox>
+      }
+    </div>
+
+    <p class="sr-only" role="status">{{ '{m} von {n} Decks' | t: { m: rows().length, n: store.decks().length } }}</p>
+
+    @if (rows().length) {
+      <table class="decks">
+        <thead>
+          <tr>
+            <th scope="col"><span class="sr-only">Cover</span></th>
+            <th scope="col">{{ 'Name' | t }}</th>
+            <th scope="col">Tags</th>
+            <th scope="col" class="num">Main · Extra · Side</th>
+            <th scope="col">{{ 'Geändert' | t }}</th>
+            <th scope="col"><span class="sr-only">{{ 'Aktionen' | t }}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of rows(); track r.deck.id) {
+            <tr (click)="open(r.deck)">
+              <td class="cover">
+                @if (r.thumb) {
+                  <img [src]="r.thumb" alt="" loading="lazy" width="34" height="50" />
+                } @else {
+                  <span class="noimg" aria-hidden="true"></span>
+                }
+              </td>
+              <td class="name">
+                <a routerLink="/deck" [queryParams]="{ saved: r.deck.id }" (click)="$event.stopPropagation()">{{ r.deck.name }}</a>
+              </td>
+              <td class="tagcell">
+                @for (t of r.deck.tags; track t) {
+                  <span class="tag">{{ t }}</span>
+                }
+              </td>
+              <td class="num count">{{ r.deck.main.length }} · {{ r.deck.extra.length }} · {{ r.deck.side.length }}</td>
+              <td class="date"><time [attr.datetime]="r.deck.updatedAt">{{ r.changed }}</time></td>
+              <td class="menu">
+                <button mat-icon-button type="button" [matMenuTriggerFor]="menu" [attr.aria-label]="'Aktionen für {name}' | t: { name: r.deck.name }" (click)="$event.stopPropagation()">
+                  <mat-icon>more_vert</mat-icon>
+                </button>
+                <mat-menu #menu="matMenu">
+                  <button mat-menu-item (click)="open(r.deck)"><mat-icon>open_in_new</mat-icon>{{ 'Im Wants-Tab öffnen' | t }}</button>
+                  <button mat-menu-item (click)="edit(r.deck, 'Umbenennen')"><mat-icon>edit</mat-icon>{{ 'Umbenennen' | t }}</button>
+                  <button mat-menu-item (click)="edit(r.deck, 'Tags bearbeiten')"><mat-icon>sell</mat-icon>{{ 'Tags bearbeiten' | t }}</button>
+                  <button mat-menu-item (click)="duplicate(r.deck)"><mat-icon>content_copy</mat-icon>{{ 'Duplizieren' | t }}</button>
+                  <a mat-menu-item [routerLink]="['/decks', r.deck.id]"><mat-icon>edit_note</mat-icon>{{ 'Im Editor bearbeiten' | t }}</a>
+                  <button mat-menu-item (click)="downloadYdk(r.deck)"><mat-icon>download</mat-icon>{{ 'Als .ydk herunterladen' | t }}</button>
+                  <button mat-menu-item (click)="copyYdke(r.deck)"><mat-icon>link</mat-icon>{{ 'ydke-Link kopieren' | t }}</button>
+                  <button mat-menu-item (click)="downloadJson(r.deck)"><mat-icon>data_object</mat-icon>{{ 'Als JSON-Sicherung herunterladen' | t }}</button>
+                  <button mat-menu-item (click)="remove(r.deck)"><mat-icon>delete</mat-icon>{{ 'Löschen' | t }}</button>
+                </mat-menu>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <div class="empty">
+        <p class="lead">{{ 'Keine Decks für diese Suche.' | t }}</p>
+        @if (filtering()) {
+          <button mat-stroked-button type="button" (click)="resetFilter()"><mat-icon>filter_alt_off</mat-icon>{{ 'Filter zurücksetzen' | t }}</button>
+        }
+      </div>
+    }
+  }
+</div>

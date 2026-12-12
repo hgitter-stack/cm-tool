@@ -1,0 +1,92 @@
+@for (sec of sections(); track sec.key) {
+  <mat-card appearance="outlined" class="panel">
+    <div class="head">
+      <h2>{{ sec.label | t }}</h2>
+      <span class="count">{{ sec.totals.selectedCards }} / {{ sec.totals.totalCards }}</span>
+      <span class="sum num">{{ sec.totals.selectedCents | money }}</span>
+    </div>
+    <ul class="rows">
+      @for (c of sec.rows; track c.id) {
+        <li [class.off]="c.n === 0" [style.--stripe]="c.color">
+          <mat-checkbox
+            [disabled]="c.ocg"
+            [checked]="c.n > 0"
+            [indeterminate]="c.n > 0 && c.n < c.qty"
+            [aria-label]="'{name} anwählen' | t: { name: c.name }"
+            (change)="set(sec.key, c.id, $event.checked ? c.qty : 0)"
+          ></mat-checkbox>
+          <span class="card" (mouseenter)="showPreview(c.image, $event.currentTarget)" (mouseleave)="preview.set(null)">
+            @if (c.thumb) {
+              <img class="thumb" [src]="c.thumb" alt="" loading="lazy" width="34" height="50" />
+            } @else {
+              <span class="thumb empty" aria-hidden="true"></span>
+            }
+            <span class="text">
+              <button type="button" class="name open" (click)="detail(c.id)">{{ c.name }}</button>
+              @if (c.suspect) {
+                <span class="alt num">Cardmarket {{ c.cmCents! | money }} · TCGplayer {{ c.usd }} ≈ {{ c.unit! | money }}</span>
+              }
+            </span>
+            @if (c.ocg) {
+              <span class="badge" [matTooltip]="'Nur im OCG erschienen, zählt nicht zur Summe und kommt nicht in die Wants-Liste' | t">{{ 'nicht im TCG' | t }}</span>
+            } @else if (c.suspect) {
+              <span class="badge jp" [matTooltip]="'Der Cardmarket-Wert ist vermutlich ein japanischer Print. In der Summe zählt der umgerechnete TCGplayer-Preis.' | t">
+                {{ 'vermutlich JP-Print' | t }}
+              </span>
+            }
+            @if (c.forbidden && !c.ocg) {
+              <span class="badge ban" [matTooltip]="'Auf der TCG-Banlist verboten' | t">{{ 'verboten (TCG)' | t }}</span>
+            }
+          </span>
+          <span class="stepper" role="group" [attr.aria-label]="'Anzahl {name}' | t: { name: c.name }">
+            <button mat-icon-button type="button" [disabled]="c.ocg || c.n === 0" [attr.aria-label]="'Eine weniger' | t" (click)="set(sec.key, c.id, c.n - 1)">
+              <mat-icon>remove</mat-icon>
+            </button>
+            <span class="num">{{ c.n }} / {{ c.qty }}</span>
+            <button mat-icon-button type="button" [disabled]="c.ocg || c.n === c.qty" [attr.aria-label]="'Eine mehr' | t" (click)="set(sec.key, c.id, c.n + 1)">
+              <mat-icon>add</mat-icon>
+            </button>
+          </span>
+          @if (editable() && !c.ocg) {
+            <input
+              class="unit edit num"
+              type="text"
+              inputmode="decimal"
+              [value]="c.unit === null ? '' : (c.unit / 100).toFixed(2)"
+              [attr.aria-label]="'Preis für {name} in Euro' | t: { name: c.name }"
+              (change)="editPrice(c.id, $any($event.target).value)"
+            />
+            <span class="line num">{{ c.line === null ? '–' : (c.line | money) }}</span>
+          } @else if (c.ocg) {
+            <span class="unit none" aria-hidden="true">–</span>
+            <span class="line num" aria-hidden="true">–</span>
+          } @else if (c.unit === null) {
+            <span class="unit none" [matTooltip]="'Kein Preis bei YGOPRODeck, zählt nicht zur Summe' | t" tabindex="0" [attr.aria-label]="'Kein Preis bekannt' | t">
+              –<mat-icon aria-hidden="true">info</mat-icon>
+            </span>
+            <span class="line num" aria-hidden="true">–</span>
+          } @else {
+            <span class="unit num"><span class="sr">{{ 'Stückpreis' | t }} </span>{{ c.unit | money }}</span>
+            <span class="line num"><span class="sr">{{ 'Summe' | t }} </span>{{ c.line! | money }}</span>
+          }
+          @if (c.url) {
+            <a
+              mat-icon-button
+              class="cm"
+              [href]="c.url"
+              target="_blank"
+              rel="noopener"
+              [attr.aria-label]="'{name} auf Cardmarket (neuer Tab)' | t: { name: c.name }"
+              [matTooltip]="('Angebote auf Cardmarket' | t) + (filterText() ? ': ' + filterText() : '')"
+            ><mat-icon>open_in_new</mat-icon></a>
+          } @else {
+            <span class="cm" aria-hidden="true"></span>
+          }
+        </li>
+      }
+    </ul>
+  </mat-card>
+}
+@if (preview(); as p) {
+  <img class="preview" [src]="p.url" alt="" aria-hidden="true" [style.top.px]="p.top" [style.left.px]="p.left" />
+}

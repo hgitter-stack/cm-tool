@@ -1,0 +1,45 @@
+@if (store.error(); as e) {
+  <p class="error" role="alert">{{ e }}</p>
+} @else if (store.loaded() && !store.lists().length) {
+  <div class="empty">
+    <h2>{{ 'Noch keine Wants-Listen' | t }}</h2>
+    <p>{{ 'Lade im Blitz-Modus ein Deck und speichere daraus eine Liste, oder leg eine leere Liste an und such die Karten selbst.' | t }}</p>
+    <div class="empty-actions">
+      <a mat-flat-button routerLink="/deck" [queryParams]="{ ansicht: 'blitz' }"><mat-icon>bolt</mat-icon>{{ 'Aus einem Deck erstellen' | t }}</a>
+      <button mat-stroked-button type="button" (click)="createEmpty()"><mat-icon>add</mat-icon>{{ 'Leere Liste anlegen' | t }}</button>
+    </div>
+  </div>
+} @else {
+  <div class="split" [class.has-selection]="!!selected()">
+    <nav class="lists" [attr.aria-label]="'Wants-Listen' | t">
+      <div class="lists-head">
+        <input class="search" type="search" [placeholder]="'Listen durchsuchen' | t" [attr.aria-label]="'Listen durchsuchen' | t" [value]="store.query()" (input)="store.query.set($any($event.target).value)" />
+        <button mat-stroked-button type="button" (click)="createEmpty()"><mat-icon>add</mat-icon>{{ 'Neue Liste' | t }}</button>
+      </div>
+      <ul>
+        @for (s of store.summaries(); track s.list.id) {
+          <li>
+            <a class="item" [class.active]="s.list.id === selected()" [class.complete]="s.complete" [attr.aria-current]="s.list.id === selected() ? 'page' : null"
+               routerLink="/deck" [queryParams]="{ ansicht: 'listen', liste: s.list.id }">
+              <span class="item-name">{{ s.list.name }}</span>
+              <span class="item-meta">
+                <span class="mono">{{ '{done}/{total} erledigt' | t: { done: s.done, total: s.total } }}</span>
+                @if (s.list.source) { · {{ s.list.source.deckName }} }
+              </span>
+              <span class="bar" aria-hidden="true"><span [style.width.%]="s.total ? (s.done / s.total) * 100 : 0"></span></span>
+            </a>
+          </li>
+        } @empty {
+          <li class="none">{{ 'Keine Listen für diese Suche.' | t }}</li>
+        }
+      </ul>
+    </nav>
+    <section class="detail" [attr.aria-label]="'Geöffnete Liste' | t">
+      @if (selected(); as id) {
+        <app-wants-list-detail [listId]="id" />
+      } @else {
+        <p class="pick">{{ 'Wähl links eine Liste aus.' | t }}</p>
+      }
+    </section>
+  </div>
+}

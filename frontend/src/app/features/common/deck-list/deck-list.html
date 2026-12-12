@@ -1,0 +1,76 @@
+<div class="order">
+  <span id="deck-order-label">{{ 'Sortierung' | t }}</span>
+  <mat-button-toggle-group aria-labelledby="deck-order-label" hideSingleSelectionIndicator [value]="order()" (change)="setOrder($event.value)">
+    @for (o of orders; track o.value) {
+      <mat-button-toggle [value]="o.value">{{ o.label | t }}</mat-button-toggle>
+    }
+  </mat-button-toggle-group>
+</div>
+@for (sec of sections(); track sec.key) {
+  <mat-card appearance="outlined" class="panel" [class.off]="!sec.on">
+    <div class="head">
+      <h2>{{ sec.label | t }}</h2>
+      @if (!sec.on) {
+        <span class="badge">{{ 'nicht im Export' | t }}</span>
+      }
+      <span class="total">{{ sec.total }}</span>
+    </div>
+    @if (sec.warnings.length) {
+      <ul class="warnings">
+        @for (w of sec.warnings; track w) {
+          <li><span aria-hidden="true">⚠</span> {{ w }}</li>
+        }
+      </ul>
+    }
+    <app-distribution-bar [segments]="sec.segments" [label]="'{x} nach Kartentyp' | t: { x: sec.label }" />
+    @if (!sec.total) {
+      <p class="none">{{ 'Noch keine Karten. Füge oben welche hinzu.' | t }}</p>
+    }
+    @for (g of sec.groups; track g.label) {
+    @if (g.label) {
+      <h3 class="group">{{ g.label | t }} <span class="group-qty">{{ g.qty }}</span></h3>
+    }
+    <ul class="rows" [class.grouped]="!!g.label">
+      @for (c of g.rows; track $index) {
+        <li
+          [class.miss]="c.name === undefined"
+          [class.has-own]="!!c.own"
+          [class.editing]="editing()"
+          [class.over]="c.over"
+          [style.--stripe]="c.color"
+          (mouseenter)="showPreview(c.image, $event.currentTarget)"
+          (mouseleave)="hidePreview()"
+        >
+          @if (c.thumb) {
+            <img class="thumb" [src]="c.thumb" alt="" loading="lazy" width="34" height="50" />
+          } @else {
+            <span class="thumb empty" aria-hidden="true"></span>
+          }
+          <span class="qty">{{ c.qty }}×</span>
+          <button type="button" class="name open" (click)="detail(c.id)">{{ c.name ?? ('Unbekannt' | t) }}</button>
+          <span class="type">{{ c.name === undefined ? c.id : (c.type | t) }}</span>
+          @if (c.own; as o) {
+            <span class="own" [class.full]="o.have === o.needed" [class.none]="!o.have" [attr.aria-label]="'{a} von {b} in der Sammlung' | t: { a: o.have, b: o.needed }">{{ o.have }}/{{ o.needed }}</span>
+          }
+          @if (editing()) {
+            @let n = c.name ?? c.id;
+            <span class="edit">
+              <button mat-icon-button type="button" [attr.aria-label]="('Ein Exemplar weniger' | t) + ': ' + n" (click)="step(sec.key, c.id, -1)"><mat-icon>remove</mat-icon></button>
+              <button mat-icon-button type="button" [attr.aria-label]="('Ein Exemplar mehr' | t) + ': ' + n" (click)="step(sec.key, c.id, 1)"><mat-icon>add</mat-icon></button>
+              @if (sec.moveTo; as to) {
+                <button mat-icon-button type="button" [attr.aria-label]="('Ein Exemplar ins Side Deck' | t) + ': ' + n" [attr.title]="'Ins Side' | t" (click)="move(sec.key, to, c.id)"><mat-icon>south</mat-icon></button>
+              } @else if (c.backTo; as to) {
+                <button mat-icon-button type="button" [attr.aria-label]="((to === 'extra' ? 'Ein Exemplar zurück ins Extra Deck' : 'Ein Exemplar zurück ins Main Deck') | t) + ': ' + n" [attr.title]="(to === 'extra' ? 'Ins Extra' : 'Ins Main') | t" (click)="move(sec.key, to, c.id)"><mat-icon>north</mat-icon></button>
+              }
+              <button mat-icon-button type="button" [attr.aria-label]="('Entfernen' | t) + ': ' + n" [attr.title]="'Entfernen' | t" (click)="remove(sec.key, c.id)"><mat-icon>delete</mat-icon></button>
+            </span>
+          }
+        </li>
+      }
+    </ul>
+    }
+  </mat-card>
+}
+@if (preview(); as p) {
+  <img class="preview" [src]="p.url" alt="" aria-hidden="true" [style.top.px]="p.top" [style.left.px]="p.left" />
+}

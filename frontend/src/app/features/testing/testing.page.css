@@ -1,0 +1,95 @@
+:host { display: block; padding: var(--cm-space-5) clamp(var(--cm-space-4), 4vw, var(--cm-space-7)) var(--cm-space-7); }
+@media (max-width: 560px) { :host { padding-inline: var(--cm-space-3); } }
+h1 { margin: 0; font: 700 var(--cm-text-h1) / var(--cm-leading-heading) var(--cm-font-brand); text-wrap: balance; }
+h2 { margin: 0 0 var(--cm-space-3); font: 700 var(--cm-text-lg) var(--cm-font-brand); }
+p { margin: 0; }
+.num { font-variant-numeric: tabular-nums; }
+
+.empty { max-width: 720px; margin: var(--cm-space-6) auto 0; }
+.empty .picker { margin-top: var(--cm-space-5); }
+.empty p { color: var(--mat-sys-on-surface-variant); max-width: 62ch; margin: var(--cm-space-3) 0 var(--cm-space-5); }
+
+.layout { display: flex; flex-direction: column; gap: var(--cm-space-4); max-width: 1300px; margin: 0 auto; }
+.eyebrow { margin-bottom: var(--cm-space-1); font: 600 var(--cm-text-sm) var(--cm-font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--mat-sys-primary); }
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cm-space-2) var(--cm-space-3);
+  padding-block: var(--cm-space-2);
+  border-block: 1px solid var(--mat-sys-outline-variant);
+}
+.plus { min-width: 64px; font: 700 var(--cm-text-lg) var(--cm-font-brand); }
+.count { color: var(--mat-sys-on-surface-variant); font-size: var(--cm-text-sm); margin-inline-start: auto; }
+
+/* rest of the deck on the left, hand on the right; stacked on narrow screens with the hand first */
+.board { display: grid; grid-template-columns: minmax(240px, 320px) 1fr; gap: var(--cm-space-5); align-items: start; }
+@media (max-width: 900px) {
+  .board { grid-template-columns: 1fr; }
+  .hand { order: -1; }
+}
+.sub { margin-inline-start: var(--cm-space-1); color: var(--mat-sys-on-surface-variant); font-weight: 500; }
+
+.rest { padding: var(--cm-space-3); border: 1px solid var(--mat-sys-outline-variant); border-radius: 18px; }
+.group { margin: var(--cm-space-3) 0 var(--cm-space-1); font: 600 var(--cm-text-sm) var(--cm-font-body); color: var(--mat-sys-on-surface-variant); }
+.rest h2 + .group { margin-top: 0; }
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows li {
+  display: grid;
+  grid-template-columns: 34px 2.2em 1fr;
+  align-items: center;
+  gap: var(--cm-space-2);
+  padding: 2px 0 2px var(--cm-space-2);
+  border-inline-start: 3px solid var(--stripe);
+}
+.thumb { width: 34px; height: 50px; border-radius: 2px; object-fit: cover; display: block; }
+.thumb.empty { background: var(--mat-sys-surface-container-highest); }
+.qty { font: 700 var(--cm-text-lg) var(--cm-font-brand); color: var(--mat-sys-primary); text-align: end; }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name.miss { color: var(--mat-sys-error); }
+/* clickable card text and art: plain look, keyboard focus ring */
+.open { all: unset; cursor: pointer; border-radius: 4px; }
+.name.open { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.open-art { all: unset; cursor: pointer; display: block; border-radius: 8px; transition: transform 150ms ease; }
+.open-art:hover { transform: translateY(-4px); }
+.open-art:focus-visible, .open:focus-visible { outline: 3px solid var(--mat-sys-primary); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .open-art { transition: none; } .open-art:hover { transform: none; } }
+.none { color: var(--mat-sys-on-surface-variant); }
+
+/* one row, left to right: room for 6 cards of equal size; more cards via +1 make all of them narrower */
+.cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--cm-space-3);
+}
+.cards li { display: flex; flex-direction: column; gap: var(--cm-space-2); min-width: 0; }
+.card-name { overflow-wrap: anywhere; }
+.cards img, .cards .img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 421 / 614;
+  border-radius: 8px;
+  display: block;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.3), 0 0 0 1px var(--mat-sys-outline-variant);
+}
+.cards .img.empty { background: var(--mat-sys-surface-container-highest); }
+.card-name { font-size: var(--cm-text-sm); line-height: 1.3; }
+
+.preview {
+  position: fixed;
+  z-index: 10;
+  width: 240px;
+  height: 350px;
+  border-radius: 12px;
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.45), 0 0 0 1px var(--mat-sys-outline-variant);
+  pointer-events: none;
+}
+@media (hover: none) { .preview { display: none; } }
+/* empty state: the toolbar holds the page h1, this keeps the old big heading look */
+.empty-title { margin: 0; font: 700 var(--cm-text-h1) / var(--cm-leading-heading) var(--cm-font-brand); text-wrap: balance; }

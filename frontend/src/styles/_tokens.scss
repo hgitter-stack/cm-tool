@@ -1,0 +1,46 @@
+// App-specific design tokens (prefixed --cm-). Material's own tokens are --mat-sys-*.
+// Values are a first pass; adjust here only, components read the custom properties.
+
+:root {
+  // Card frame colours by type
+  --cm-card-normal: light-dark(#c9a24a, #e1c16e);
+  --cm-card-effect: #d9803a;
+  --cm-card-ritual: #6a8fd0;
+  --cm-card-fusion: #8e5bb5;
+  --cm-card-synchro: light-dark(#a9a9a9, #e8e8e8); // white frame would vanish on the light theme
+  --cm-card-xyz: light-dark(#2b2b2b, #8c8c8c); // black frame would vanish on the dark theme
+  --cm-card-pendulum: #4fa79a;
+  --cm-card-link: #2f6db5;
+  --cm-card-token: #9e9e9e;
+  --cm-card-spell: #1d9e74;
+  --cm-card-trap: #bc5a84;
+
+  // Spacing (4px grid)
+  --cm-space-1: 4px;
+  --cm-space-2: 8px;
+  --cm-space-3: 12px;
+  --cm-space-4: 16px;
+  --cm-space-5: 24px;
+  --cm-space-6: 32px;
+  --cm-space-7: 48px;
+  --cm-space-8: 64px;
+
+  // Shape, focus, touch
+  --cm-radius-control: 10px;
+  --cm-radius-card: 18px;
+  --cm-focus-ring: 3px solid var(--mat-sys-primary);
+  --cm-touch: 44px;
+  --cm-bottom-nav-h: 64px;
+
+  // Typography
+  --cm-font-brand: 'Space Grotesk', system-ui, sans-serif;
+  --cm-font-body: Inter, system-ui, sans-serif;
+  --cm-font-mono: ui-monospace, Menlo, monospace;
+  --cm-text-sm: 13px;
+  --cm-text-body: 16px;
+  --cm-text-lg: 18px;
+  --cm-text-h2: 24px;
+  --cm-text-h1: clamp(32px, 5vw, 48px);
+  --cm-leading-body: 1.55;
+  --cm-leading-heading: 1.05;
+}

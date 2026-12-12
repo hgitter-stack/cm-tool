@@ -1,0 +1,158 @@
+@if (list(); as l) {
+  <div class="detail">
+    <header class="head">
+      <app-back-link to="/deck" [query]="{ ansicht: 'listen' }" [label]="'Meine Listen' | t" />
+      <div class="title-row">
+        @if (editingName()) {
+          <input #n class="name-input" [attr.aria-label]="'Name der Liste' | t" [value]="l.name" (keydown.enter)="rename(n.value)" (keydown.escape)="editingName.set(false)" (blur)="rename(n.value)" />
+        } @else {
+          <h2 tabindex="-1">{{ l.name }}</h2>
+          <button mat-icon-button type="button" [attr.aria-label]="'Umbenennen' | t" (click)="editingName.set(true)"><mat-icon>edit</mat-icon></button>
+        }
+        <button mat-icon-button type="button" [attr.aria-label]="'Weitere Aktionen' | t" [matMenuTriggerFor]="menu"><mat-icon>more_vert</mat-icon></button>
+        <mat-menu #menu="matMenu">
+          <button mat-menu-item type="button" (click)="duplicate()"><mat-icon>content_copy</mat-icon>{{ 'Duplizieren' | t }}</button>
+          <button mat-menu-item type="button" (click)="delete()"><mat-icon>delete</mat-icon>{{ 'Löschen' | t }}</button>
+        </mat-menu>
+      </div>
+      <p class="meta">
+        @if (progress(); as p) {
+          <span class="mono">{{ '{done}/{total} erledigt' | t: { done: p.done, total: p.total } }}</span>
+          @if (p.checked) { · <span class="mono">{{ '{n} abgehakt' | t: { n: p.checked } }}</span> }
+        }
+        @if (l.source; as s) {
+          · {{ 'aus' | t }}
+          @if (s.savedDeckId) {
+            <a routerLink="/deck" [queryParams]="{ saved: s.savedDeckId }">{{ s.deckName }}</a>
+          } @else {
+            {{ s.deckName }}
+          }
+          ({{ (s.mode === 'missing' ? 'nur fehlende' : 'ganzes Deck') | t }})
+        }
+      </p>
+      @if (progress(); as p) {
+        <div class="bar" role="progressbar" [attr.aria-valuenow]="p.done" aria-valuemin="0" [attr.aria-valuemax]="p.total" [attr.aria-label]="'Fortschritt' | t">
+          <span [style.width.%]="p.total ? (p.done / p.total) * 100 : 0"></span>
+        </div>
+      }
+    </header>
+
+    <div class="main">
+      <app-card-search [disabled]="busy()" (picked)="add($event)" />
+
+      <div class="actions">
+        <button mat-flat-button type="button" [disabled]="!progress()?.checked || busy()" (click)="moveChecked()">
+          <mat-icon>library_add_check</mat-icon>{{ 'Abgehakte zur Sammlung' | t }}
+          @if (progress()?.checked; as c) { ({{ c }}) }
+        </button>
+        <button mat-stroked-button type="button" [disabled]="!remaining() || busy()" (click)="confirmAll.set(true)">
+          <mat-icon>inventory_2</mat-icon>{{ 'Ganze Liste zur Sammlung' | t }}
+        </button>
+        @if (l.source) {
+          <button mat-stroked-button type="button" [disabled]="busy()" (click)="previewSync()"><mat-icon>sync</mat-icon>{{ 'Mit Deck abgleichen' | t }}</button>
+        }
+      </div>
+
+      @if (confirmAll()) {
+        <div class="confirm" role="alertdialog" [attr.aria-label]="'Ganze Liste zur Sammlung' | t">
+          <p>{{ '{n} Karten zur Sammlung hinzufügen und als erledigt markieren?' | t: { n: remaining() } }}</p>
+          <div class="confirm-actions">
+            <button mat-flat-button type="button" (click)="moveAll()">{{ 'Hinzufügen' | t }}</button>
+            <button mat-button type="button" (click)="confirmAll.set(false)">{{ 'Abbrechen' | t }}</button>
+          </div>
+        </div>
+      }
+
+      @if (sync(); as s) {
+        <div class="confirm" role="alertdialog" [attr.aria-label]="'Mit Deck abgleichen' | t">
+          <p>
+            @if (s.added.length) { <strong>{{ '+{n} neu' | t: { n: count(s.added) } }}</strong> {{ 'im Deck gebraucht.' | t }} }
+            @if (s.unneeded.length) { <strong>{{ count(s.unneeded) }}</strong> {{ 'braucht das Deck nicht mehr.' | t }} }
+            {{ 'Von Hand ergänzte Karten bleiben immer.' | t }}
+          </p>
+          <div class="confirm-actions">
+            <button mat-flat-button type="button" (click)="applySync(false)">{{ (s.added.length ? 'Neue übernehmen' : 'Alles behalten') | t }}</button>
+            @if (s.unneeded.length) {
+              <button mat-stroked-button type="button" (click)="applySync(true)">{{ 'Übernehmen und Überflüssige entfernen' | t }}</button>
+            }
+            <button mat-button type="button" (click)="sync.set(null)">{{ 'Abbrechen' | t }}</button>
+          </div>
+        </div>
+      }
+
+      @if (!l.items.length) {
+        <p class="empty">{{ 'Noch keine Karten. Such oben nach einer Karte, um sie hinzuzufügen.' | t }}</p>
+      }
+
+      <ul class="rows" [attr.aria-label]="'Offene Karten' | t">
+        @for (r of rows().open; track r.item.cardId) {
+          <li class="row" [style.--stripe]="r.color" [class.ticked]="r.item.checked >= r.left">
+            <mat-checkbox
+              [checked]="r.item.checked >= r.left"
+              [indeterminate]="r.item.checked > 0 && r.item.checked < r.left"
+              [disabled]="busy()"
+              [aria-label]="'{name} abhaken' | t: { name: r.name }"
+              (change)="toggle(r, $event.checked)"
+            />
+            @if (r.thumb) {
+              <img class="thumb" [src]="r.thumb" alt="" loading="lazy" width="34" height="50" />
+            } @else {
+              <span class="thumb empty-thumb" aria-hidden="true"></span>
+            }
+            <span class="names">
+              <button type="button" class="name open" (click)="detail(r.item.cardId)">{{ r.name }}</button>
+              @if (r.nameEn) { <span class="en" lang="en">{{ r.nameEn }}</span> }
+              <span class="sub">
+                @if (r.item.done) { {{ '{n} schon in Sammlung' | t: { n: r.item.done } }} · }
+                @if (r.owned) { {{ 'du hast {n}' | t: { n: r.owned } }} } @else { {{ 'noch keine in der Sammlung' | t }} }
+              </span>
+            </span>
+            @if (r.left > 1) {
+              <span class="got" role="group" [attr.aria-label]="'Abgehakt von {name}' | t: { name: r.name }">
+                <button mat-icon-button type="button" [attr.aria-label]="'Eine weniger abhaken' | t" [disabled]="!r.item.checked || busy()" (click)="step(r, -1)"><mat-icon>remove</mat-icon></button>
+                <span class="got-n"><span class="mono">{{ r.item.checked }}/{{ r.left }}</span><span class="cap">{{ 'gekauft' | t }}</span></span>
+                <button mat-icon-button type="button" [attr.aria-label]="'Eine mehr abhaken' | t" [disabled]="r.item.checked >= r.left || busy()" (click)="step(r, 1)"><mat-icon>add</mat-icon></button>
+              </span>
+            }
+            <span class="qty" role="group" [attr.aria-label]="'Anzahl {name}' | t: { name: r.name }">
+              <button mat-icon-button type="button" [attr.aria-label]="'Anzahl verringern' | t" [disabled]="busy()" (click)="qty(r, -1)"><mat-icon>remove</mat-icon></button>
+              <span class="got-n"><span class="mono">{{ r.item.qty }}×</span><span class="cap">{{ 'gesucht' | t }}</span></span>
+              <button mat-icon-button type="button" [attr.aria-label]="'Anzahl erhöhen' | t" [disabled]="busy()" (click)="qty(r, 1)"><mat-icon>add</mat-icon></button>
+            </span>
+            <button mat-icon-button type="button" [attr.aria-label]="'{name} entfernen' | t: { name: r.name }" [disabled]="busy()" (click)="remove(r)"><mat-icon>close</mat-icon></button>
+          </li>
+        }
+      </ul>
+
+      @if (rows().done.length) {
+        <h3 class="done-title">{{ 'In der Sammlung' | t }}</h3>
+        <ul class="rows done" [attr.aria-label]="'Erledigte Karten' | t">
+          @for (r of rows().done; track r.item.cardId) {
+            <li class="row" [style.--stripe]="r.color">
+              <mat-icon class="done-icon" aria-hidden="true">check_circle</mat-icon>
+              @if (r.thumb) {
+                <img class="thumb" [src]="r.thumb" alt="" loading="lazy" width="34" height="50" />
+              } @else {
+                <span class="thumb empty-thumb" aria-hidden="true"></span>
+              }
+              <span class="names">
+                <button type="button" class="name strike open" (click)="detail(r.item.cardId)">{{ r.name }}</button>
+                <span class="sub">{{ r.item.qty }}× · {{ 'In Sammlung' | t }}</span>
+              </span>
+              <button mat-button type="button" [disabled]="busy()" (click)="reopen(r)"><mat-icon>undo</mat-icon>{{ 'Wieder offen' | t }}</button>
+            </li>
+          }
+        </ul>
+      }
+    </div>
+
+    <aside app-export-panel class="export" [text]="exportText()" [showOptions]="false" [(include)]="include" [(merge)]="merge">
+      <p class="export-note">{{ 'Nur Karten, die noch offen sind (nicht abgehakt, nicht in der Sammlung).' | t }}</p>
+    </aside>
+  </div>
+} @else {
+  <div class="missing">
+    <app-back-link to="/deck" [query]="{ ansicht: 'listen' }" [label]="'Meine Listen' | t" />
+    <p>{{ 'Diese Wants-Liste gibt es nicht mehr.' | t }}</p>
+  </div>
+}

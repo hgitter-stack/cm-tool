@@ -1,0 +1,57 @@
+<nav class="modes" [attr.aria-label]="'Ansicht' | t">
+  <a routerLink="/deck" [queryParams]="{ ansicht: 'blitz' }" [class.on]="mode() === 'blitz'" [attr.aria-current]="mode() === 'blitz' ? 'page' : null"><mat-icon>bolt</mat-icon>{{ 'Blitz' | t }}</a>
+  <a routerLink="/deck" [queryParams]="{ ansicht: 'listen' }" [class.on]="mode() === 'listen'" [attr.aria-current]="mode() === 'listen' ? 'page' : null"><mat-icon>checklist</mat-icon>{{ 'Meine Listen' | t }}</a>
+</nav>
+@if (mode() === 'listen') {
+  @defer {
+    <app-my-lists class="my-lists" [selectedId]="listId()" />
+  } @loading (minimum 0ms) {
+    <p class="loading">{{ 'Listen werden geladen…' | t }}</p>
+  }
+} @else {
+  @if (deck(); as d) {
+    <div class="layout">
+      <header class="head">
+        <div>
+          <div *appPageHeader>
+            <p class="eyebrow">Deck</p>
+            <h1 tabindex="-1">{{ title() }}</h1>
+          </div>
+          <p class="meta">{{ d.main.length }} Main · {{ d.extra.length }} Extra · {{ d.side.length }} Side</p>
+        </div>
+        <div class="actions">
+          <button mat-stroked-button type="button" (click)="reset()"><mat-icon>upload_file</mat-icon>{{ 'Anderes Deck' | t }}</button>
+          @let e = editorLink();
+          <a mat-stroked-button [routerLink]="e.path" [queryParams]="e.query"><mat-icon>edit</mat-icon>{{ 'Im Editor öffnen' | t }}</a>
+          <app-save-deck-button />
+          <button mat-stroked-button type="button" (click)="saveAsWants()"><mat-icon>playlist_add</mat-icon>{{ 'Als Wants-Liste speichern' | t }}</button>
+        </div>
+      </header>
+      <div app-deck-list class="sections" [deck]="d" [include]="include()" [owned]="owned()"></div>
+      <aside app-export-panel class="export" [text]="exportText()" [(include)]="include" [(merge)]="merge">
+        <div class="missing">
+          <span [matTooltip]="hasCollection() ? '' : ('Deine Sammlung ist leer' | t)">
+            <mat-slide-toggle [checked]="onlyMissing() && hasCollection()" [disabled]="!hasCollection()" (change)="setOnlyMissing($event.checked)">
+              {{ 'Nur fehlende Karten' | t }}
+            </mat-slide-toggle>
+          </span>
+          @if (missingCount(); as m) {
+            <p class="missing-count" aria-live="polite">{{ 'Dir fehlen {m} von {n} Karten' | t: { m: m.missing, n: m.total } }}</p>
+          }
+        </div>
+      </aside>
+    </div>
+  } @else {
+    <div class="empty">
+      <h2 class="empty-title">{{ 'Deck rein, Wants-Liste raus' | t }}</h2>
+      <p>
+        {{ 'Lade eine .ydk-Datei aus Duelingbook hoch. Das Tool holt die englischen Kartennamen und baut daraus eine Liste, die du direkt in eine Cardmarket-Wants-Liste einfügst.' | t }}
+      </p>
+      <div app-deck-upload [class.busy]="loading()" (loaded)="load($event)" (failed)="setStatus($event, true)"></div>
+      <p class="or-new">
+        {{ 'Oder bau ein Deck von Grund auf:' | t }}
+        <a mat-button routerLink="/decks/neu"><mat-icon>add</mat-icon>{{ 'Neues Deck erstellen' | t }}</a>
+      </p>
+    </div>
+  }
+}
