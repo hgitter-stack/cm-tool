@@ -1,0 +1,78 @@
+<div class="layout">
+  <h1 *appPageHeader>{{ 'Daten & Sicherung' | t }}</h1>
+
+  @if (storage.server(); as server) {
+    <section aria-labelledby="where">
+      <h2 id="where">{{ 'Speicherort' | t }}</h2>
+      <p>{{ 'Alle Decks, die Sammlung und deine Einstellungen liegen als Dateien auf diesem Rechner in:' | t }}</p>
+      <code class="path">{{ server.dataDir }}</code>
+      <p class="hint">{{ 'Für einen anderen Rechner einfach diesen Ordner mitkopieren. Browser und Port spielen keine Rolle.' | t }}</p>
+    </section>
+
+    <section aria-labelledby="full">
+      <h2 id="full">{{ 'Komplett-Sicherung' | t }}</h2>
+      <p>{{ 'Alles in einer Datei, zum Aufheben oder Umziehen.' | t }}</p>
+      <div class="actions">
+        <a mat-flat-button href="/api/backup" download><mat-icon>download</mat-icon>{{ 'Herunterladen' | t }}</a>
+        <button mat-stroked-button type="button" (click)="file.click()" [disabled]="busy()"><mat-icon>upload</mat-icon>{{ 'Sicherung einspielen' | t }}</button>
+        <input #file type="file" accept=".json,application/json" hidden (change)="pickFile(file)" />
+      </div>
+      @if (confirming() === 'upload') {
+        <div class="confirm" role="alert">
+          <span>{{ 'Aktuelle Daten durch die Datei ersetzen? Der jetzige Stand wird vorher gesichert.' | t }}</span>
+          <button mat-flat-button type="button" (click)="restore('upload')" [disabled]="busy()">{{ 'Ja, ersetzen' | t }}</button>
+          <button mat-button type="button" (click)="confirming.set(null)">{{ 'Abbrechen' | t }}</button>
+        </div>
+      }
+    </section>
+
+    <section aria-labelledby="auto">
+      <h2 id="auto">{{ 'Automatische Sicherungen' | t }}</h2>
+      <p class="hint">{{ 'Nach jeder Änderung wird der neueste Stand gesichert, dazu jeden Tag der Stand vom Tagesbeginn. Tagesstände werden 30 Tage aufgehoben.' | t }}</p>
+      @if (backups().length) {
+        <ul class="backups">
+          @for (b of backups(); track b.name) {
+            <li>
+              <div class="what">
+                <span class="name">{{ label(b.name) }}</span>
+                <span class="meta">{{ time(b.modifiedAt) }} · {{ size(b.size) }}</span>
+              </div>
+              @if (confirming() === b.name) {
+                <div class="confirm" role="alert">
+                  <span>{{ 'Diesen Stand wiederherstellen? Der jetzige Stand wird vorher gesichert.' | t }}</span>
+                  <button mat-flat-button type="button" (click)="restore(b.name)" [disabled]="busy()">{{ 'Ja, wiederherstellen' | t }}</button>
+                  <button mat-button type="button" (click)="confirming.set(null)">{{ 'Abbrechen' | t }}</button>
+                </div>
+              } @else {
+                <div class="row-actions">
+                  <a mat-button [href]="href(b.name)" download [attr.aria-label]="('Herunterladen' | t) + ': ' + label(b.name)"><mat-icon>download</mat-icon>{{ 'Herunterladen' | t }}</a>
+                  <button mat-button type="button" (click)="confirming.set(b.name)" [disabled]="busy()" [attr.aria-label]="('Wiederherstellen' | t) + ': ' + label(b.name)">
+                    <mat-icon>settings_backup_restore</mat-icon>{{ 'Wiederherstellen' | t }}
+                  </button>
+                </div>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="hint">{{ 'Noch keine Sicherung. Die erste entsteht bei der nächsten Änderung.' | t }}</p>
+      }
+    </section>
+  } @else {
+    <section class="warn" role="note">
+      <mat-icon aria-hidden="true">warning</mat-icon>
+      <div>
+        <p><strong>{{ 'Deine Daten liegen gerade nur in diesem Browser.' | t }}</strong></p>
+        <p>
+          {{ 'Wenn Browserdaten gelöscht werden oder du einen anderen Browser oder eine andere Adresse benutzt, sind sie dort nicht da.' | t }}
+          {{ 'Starte das Tool dafür im cm-tool-Ordner mit' | t }} <code>npm start</code>{{ ': Dann landen alle Daten als Dateien im Ordner data und werden automatisch gesichert. Vorhandene Daten aus diesem Browser werden beim ersten Start übernommen.' | t }}
+        </p>
+        <p>{{ 'Bis dahin kannst du Decks und Sammlung in ihren Tabs als Datei exportieren.' | t }}</p>
+      </div>
+    </section>
+  }
+
+  @if (status(); as s) {
+    <p class="status" [class.error]="s.error" role="status">{{ s.text }}</p>
+  }
+</div>

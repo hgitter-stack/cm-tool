@@ -44,7 +44,7 @@ __screenshots__/
 Thumbs.db
 
 # Nutzerdaten und Sicherungen des Datenservers
-data/
+/data/
 
 # Zur Sicherheit: Geheimnisse und Archive nie hochladen
 .env
