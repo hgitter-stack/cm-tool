@@ -19,7 +19,7 @@ describe('DeckEditorPage', () => {
       providers: [
         provideRouter([]),
         { provide: DECK_REPOSITORY, useValue: repo },
-        { provide: CardNameService, useValue: { lookup: async () => undefined, search: async () => [], infoOf: () => undefined, nameOf: () => undefined, canonicalId: (id: string) => id } },
+        { provide: CardNameService, useValue: { lookup: async () => undefined, ensureRegionInfo: async () => undefined, search: async () => [], infoOf: () => undefined, nameOf: () => undefined, canonicalId: (id: string) => id } },
         { provide: MatSnackBar, useValue: { open: () => ({ onAction: () => of() }) } },
         { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of(dialogResult) }) } },
       ],

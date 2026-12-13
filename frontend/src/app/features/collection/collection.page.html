@@ -25,32 +25,26 @@
   @if (store.error(); as err) {
     <p class="warn" role="alert"><mat-icon aria-hidden="true">error</mat-icon>{{ err }}</p>
   } @else {
-    <app-card-search [disabled]="!store.loaded()" (picked)="add($event)" />
+    <app-card-search class="capped" mode="list" [filterable]="true" [local]="local()" [disabled]="!store.loaded()" (picked)="add($event)" (criteria)="criteria.set($event)">
+      @if (store.loaded() && !store.isEmpty()) {
+        <div class="toolbar" searchExtra>
+          <mat-checkbox [checked]="local()" (change)="local.set($event.checked)">{{ 'In der Sammlung filtern' | t }}</mat-checkbox>
+          <mat-form-field class="sort" subscriptSizing="dynamic">
+            <mat-label>{{ 'Sortieren' | t }}</mat-label>
+            <mat-select [value]="sort()" (valueChange)="sort.set($event)">
+              @for (s of sorts; track s.value) {
+                <mat-option [value]="s.value">{{ s.label | t }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </div>
+      }
+    </app-card-search>
 
     @if (store.loaded() && store.isEmpty()) {
       <p class="empty lead">{{ 'Noch keine Karten. Suche oben nach einer Karte, um sie hinzuzufügen.' | t }}</p>
     } @else if (store.loaded()) {
-      <div class="toolbar">
-        <mat-form-field class="filter" subscriptSizing="dynamic">
-          <mat-icon matPrefix>filter_list</mat-icon>
-          <mat-label>{{ 'In der Sammlung filtern' | t }}</mat-label>
-          <input matInput type="search" [value]="query()" (input)="query.set($any($event.target).value)" />
-        </mat-form-field>
-        <mat-form-field class="sort" subscriptSizing="dynamic">
-          <mat-label>{{ 'Sortieren' | t }}</mat-label>
-          <mat-select [value]="sort()" (valueChange)="sort.set($event)">
-            @for (s of sorts; track s.value) {
-              <mat-option [value]="s.value">{{ s.label | t }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-        <mat-chip-listbox class="kinds" multiple [attr.aria-label]="'Nach Kartentyp filtern' | t">
-          @for (k of kindChips; track k.value) {
-            <mat-chip-option [selected]="kinds().includes(k.value)" (selectionChange)="$event.isUserInput && toggleKind(k.value)">{{ k.label | t }}</mat-chip-option>
-          }
-        </mat-chip-listbox>
-      </div>
-
+      <h2 class="mine">{{ 'Meine Sammlung' | t }}</h2>
       <p class="sr-only" role="status">{{ '{m} von {n} Karten' | t: { m: rows().length, n: store.distinctCards() } }}</p>
 
       @if (!rows().length) {
@@ -64,11 +58,14 @@
         <ul class="rows">
           @for (c of rows(); track c.id) {
             <li [class.miss]="c.name === undefined" [style.--stripe]="c.color">
-              @if (c.thumb) {
-                <img class="thumb" [src]="c.thumb" alt="" loading="lazy" width="34" height="50" (mouseenter)="showPreview(c.image, $event.currentTarget)" (mouseleave)="hidePreview()" />
-              } @else {
-                <span class="thumb empty-img" aria-hidden="true"></span>
-              }
+              <span class="tw">
+                @if (c.thumb) {
+                  <img class="thumb" [src]="c.thumb" alt="" loading="lazy" width="34" height="50" (mouseenter)="showPreview(c.image, $event.currentTarget)" (mouseleave)="hidePreview()" />
+                } @else {
+                  <span class="thumb empty-img" aria-hidden="true"></span>
+                }
+                <app-card-flags [info]="c.info" />
+              </span>
               <span class="qty">{{ c.count }}×</span>
               <button type="button" class="name open" (click)="detail(c.id)">{{ c.name ?? ('Unbekannt' | t) }}</button>
               <span class="type">{{ c.name === undefined ? c.id : c.type }}</span>
@@ -87,6 +84,7 @@
               } @else {
                 <span class="noimg">{{ c.name ?? c.id }}</span>
               }
+              <app-card-flags class="big" [info]="c.info" />
               <span class="badge">{{ c.count }}×</span>
               <ng-container *ngTemplateOutlet="stepper; context: { $implicit: c }" />
             </li>

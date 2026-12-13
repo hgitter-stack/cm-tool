@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { DeferBlockState, TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { CardNameService } from '../../core/cards/card-name.service';
 import { CollectionEntry } from '../../core/collection/collection.model';
@@ -20,7 +20,7 @@ describe('CollectionPage', () => {
       providers: [
         {
           provide: CardNameService,
-          useValue: { lookup: async () => undefined, search: async () => [], infoOf: (id: string) => db[id], nameOf: (id: string) => db[id]?.name, canonicalId: (id: string) => id },
+          useValue: { lookup: async () => undefined, ensureRegionInfo: async () => undefined, search: async () => [], infoOf: (id: string) => db[id], nameOf: (id: string) => db[id]?.name, canonicalId: (id: string) => id },
         },
         { provide: MatSnackBar, useValue: { open: (m: string) => (snacks.push(m), { onAction: () => ({ subscribe: () => undefined }) }) } },
         {
@@ -44,6 +44,31 @@ describe('CollectionPage', () => {
     };
     return { fixture, el: fixture.nativeElement as HTMLElement, data, snacks, settle };
   };
+
+  it('filters the collection by name and extended filter when the checkbox is on', async () => {
+    const { fixture, el, settle } = await render([e('1', 2), e('2', 1)]);
+    const names = () => [...el.querySelectorAll('.rows li .name')].map((n) => n.textContent);
+    el.querySelector<HTMLInputElement>('.toolbar mat-checkbox input')!.click();
+    await settle();
+    expect(el.querySelector('app-card-search mat-label')?.textContent).toContain('In der Sammlung filtern');
+    el.querySelector<HTMLButtonElement>('app-card-search .filter-btn')!.click();
+    await settle();
+    for (const block of await fixture.getDeferBlocks()) await block.render(DeferBlockState.Complete);
+    await settle();
+    [...el.querySelectorAll<HTMLButtonElement>('app-card-filter-panel .chip')].find((b) => b.textContent?.trim() === 'Zauber')!.click();
+    await settle();
+    expect(names()).toEqual(['Pot of Greed']);
+    el.querySelector<HTMLButtonElement>('app-filter-chips .achip')!.click();
+    await settle();
+    const input = el.querySelector<HTMLInputElement>('app-card-search input')!;
+    input.value = 'ash';
+    input.dispatchEvent(new Event('input'));
+    await settle();
+    expect(names()).toEqual(['Ash Blossom']);
+    el.querySelector<HTMLInputElement>('.toolbar mat-checkbox input')!.click();
+    await settle();
+    expect(names()).toEqual(['Ash Blossom', 'Pot of Greed']);
+  });
 
   it('shows the empty state', async () => {
     const { el } = await render([]);

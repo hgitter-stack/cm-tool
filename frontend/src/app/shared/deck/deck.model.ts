@@ -35,6 +35,8 @@ export interface CardInfo {
   nameDe?: string;
   /** Released in the TCG (misc_info formats has "TCG" or a tcg_date). false = OCG only. Missing in older caches. */
   tcgReleased?: boolean;
+  /** Released in the OCG (misc_info formats has "OCG" or an ocg_date). false with tcgReleased = TCG only. Missing in older caches. */
+  ocgReleased?: boolean;
   /** TCG banlist status, e.g. "Forbidden", "Limited", "Semi-Limited"; missing if unrestricted. */
   banTcg?: string;
   /** Effect text as YGOPRODeck sends it; missing in caches from before the card details. */
@@ -47,6 +49,8 @@ export interface CardInfo {
   race?: string;
   attribute?: string;
   archetype?: string;
+  /** Link arrows, e.g. "Top", "Bottom-Left". */
+  linkmarkers?: string[];
 }
 
 export type InfoLookup = (id: string) => CardInfo | undefined;

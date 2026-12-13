@@ -1,4 +1,10 @@
 <div class="order">
+  <span id="deck-view-label">{{ 'Ansicht' | t }}</span>
+  <mat-button-toggle-group class="views" aria-labelledby="deck-view-label" hideSingleSelectionIndicator [value]="view()" (change)="setView($event.value)">
+    @for (v of views; track v.value) {
+      <mat-button-toggle [value]="v.value" [attr.title]="v.label | t" [aria-label]="v.label | t"><mat-icon>{{ v.icon }}</mat-icon></mat-button-toggle>
+    }
+  </mat-button-toggle-group>
   <span id="deck-order-label">{{ 'Sortierung' | t }}</span>
   <mat-button-toggle-group aria-labelledby="deck-order-label" hideSingleSelectionIndicator [value]="order()" (change)="setOrder($event.value)">
     @for (o of orders; track o.value) {
@@ -30,7 +36,7 @@
     @if (g.label) {
       <h3 class="group">{{ g.label | t }} <span class="group-qty">{{ g.qty }}</span></h3>
     }
-    <ul class="rows" [class.grouped]="!!g.label">
+    <ul class="rows" [class.grouped]="!!g.label" [class.grid]="view() === 'grid'">
       @for (c of g.rows; track $index) {
         <li
           [class.miss]="c.name === undefined"
@@ -41,11 +47,14 @@
           (mouseenter)="showPreview(c.image, $event.currentTarget)"
           (mouseleave)="hidePreview()"
         >
-          @if (c.thumb) {
-            <img class="thumb" [src]="c.thumb" alt="" loading="lazy" width="34" height="50" />
-          } @else {
-            <span class="thumb empty" aria-hidden="true"></span>
-          }
+          <span class="tw">
+            @if (c.thumb) {
+              <img class="thumb" [src]="c.thumb" alt="" loading="lazy" width="34" height="50" />
+            } @else {
+              <span class="thumb empty" aria-hidden="true"></span>
+            }
+            <app-card-flags [info]="c.info" [class.big]="view() === 'grid'" />
+          </span>
           <span class="qty">{{ c.qty }}×</span>
           <button type="button" class="name open" (click)="detail(c.id)">{{ c.name ?? ('Unbekannt' | t) }}</button>
           <span class="type">{{ c.name === undefined ? c.id : (c.type | t) }}</span>

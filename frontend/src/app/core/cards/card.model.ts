@@ -17,7 +17,7 @@ export interface ApiCard {
   /** Lowest price across printings; cardmarket_price is euro as a string, "0.00" if unknown. */
   card_prices?: { cardmarket_price?: string; tcgplayer_price?: string }[];
   /** Only with misc=yes. */
-  misc_info?: { formats?: string[]; tcg_date?: string }[];
+  misc_info?: { formats?: string[]; tcg_date?: string; ocg_date?: string; konami_id?: number }[];
   banlist_info?: { ban_tcg?: string };
   /** Effect or flavour text, in the requested language. */
   desc?: string;
@@ -30,6 +30,7 @@ export interface ApiCard {
   race?: string;
   attribute?: string;
   archetype?: string;
+  linkmarkers?: string[];
 }
 
 export interface CardInfoResponse {

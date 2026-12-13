@@ -15,6 +15,7 @@ import { DECK_ORDERS, DeckOrder, groupRows } from '../../../shared/deck/deck-sor
 import { DECK_SECTIONS, Deck, DeckSection } from '../../../shared/deck/deck.model';
 import { DistributionBar } from '../../../shared/ui/distribution-bar/distribution-bar';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
+import { CardFlags } from '../../../shared/ui/card-flags/card-flags';
 import { previewPosition } from '../../../shared/ui/card-preview/preview-position';
 
 const SECTION_LABELS: Record<DeckSection, string> = { main: 'Main Deck', extra: 'Extra Deck', side: 'Side Deck' };
@@ -24,6 +25,8 @@ const KIND_LABELS: Record<CardKind, string> = {
 };
 const NO_COLOR = 'var(--mat-sys-outline)';
 const ORDER_KEY = 'cmDeckOrder';
+const VIEW_KEY = 'cmDeckView';
+export type DeckView = 'list' | 'grid';
 
 /** An edited deck; `removed` names a card whose last copy left a section (for undo). */
 export interface DeckEdit {
@@ -43,7 +46,7 @@ interface Preview {
  */
 @Component({
   selector: 'div[app-deck-list]',
-  imports: [TranslatePipe, MatCardModule, MatButtonModule, MatButtonToggleModule, MatIconModule, DistributionBar],
+  imports: [TranslatePipe, CardFlags, MatCardModule, MatButtonModule, MatButtonToggleModule, MatIconModule, DistributionBar],
   templateUrl: './deck-list.html',
   styleUrl: './deck-list.css',
 })
@@ -68,6 +71,12 @@ export class DeckList {
     { value: 'deck', label: 'Deck' },
     { value: 'type', label: 'Typ' },
     { value: 'name', label: 'Name' },
+  ];
+  /** List rows or a grid of card images; display only, like the order. */
+  protected readonly view = signal<DeckView>(this.storage.read(VIEW_KEY) === 'grid' ? 'grid' : 'list');
+  protected readonly views: { value: DeckView; icon: string; label: string }[] = [
+    { value: 'list', icon: 'view_list', label: 'Liste' },
+    { value: 'grid', icon: 'grid_view', label: 'Raster' },
   ];
   protected readonly sections = computed(() =>
     DECK_SECTIONS.filter((s) => this.editing() || this.deck()[s].length).map((s) => {
@@ -100,6 +109,7 @@ export class DeckList {
             thumb: info?.imageUrlSmall,
             image: info?.imageUrl,
             kind,
+            info,
           };
         }), this.order()),
       };
@@ -109,6 +119,11 @@ export class DeckList {
   protected setOrder(o: DeckOrder): void {
     this.order.set(o);
     this.storage.write(ORDER_KEY, o);
+  }
+
+  protected setView(v: DeckView): void {
+    this.view.set(v);
+    this.storage.write(VIEW_KEY, v);
   }
 
   private readOrder(): DeckOrder {

@@ -88,7 +88,7 @@ export class CardDetailDialog {
     if (!c) return [];
     const out: Fact[] = [];
     if (c.attribute) out.push({ label: this.i18n.t('Attribut'), value: c.attribute });
-    if (c.race) out.push({ label: this.i18n.t('Typ/Rasse'), value: c.race });
+    if (c.race) out.push({ label: this.i18n.t('Typ'), value: c.race });
     if (c.level !== undefined) out.push({ label: this.i18n.t(/xyz/i.test(c.type) ? 'Rang' : 'Stufe'), value: String(c.level) });
     if (c.linkval !== undefined) out.push({ label: this.i18n.t('Link-Wert'), value: String(c.linkval) });
     if (c.scale !== undefined) out.push({ label: this.i18n.t('Skala'), value: String(c.scale) });

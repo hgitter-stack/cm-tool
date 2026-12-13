@@ -3,6 +3,7 @@ import { Injectable, InjectionToken, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { CardInfo, InfoLookup, NameLookup } from '../../shared/deck/deck.model';
 import { StorageService } from '../storage/storage.service';
+import { CardFilter, filterParams, isFilterActive, matchesFilter } from '../../shared/cards/card-filter';
 import { ApiCard, CardInfoResponse } from './card.model';
 
 export const CARD_INFO_API = 'https://db.ygoprodeck.com/api/v7/cardinfo.php';
@@ -38,18 +39,28 @@ export class CardNameService {
     return this.load(ids.filter((id) => !this.infoOf(id)?.canonicalId), onProgress);
   }
 
+  /** Refetches cards cached before OCG release info was stored (for the TCG-only badge). Never rejects. */
+  ensureRegionInfo(ids: readonly string[]): Promise<void> {
+    return this.load(ids.filter((id) => this.infoOf(id)?.ocgReleased === undefined));
+  }
+
   /**
    * Cards whose English or German name contains text (YGOPRODeck fname, plain and with language=de),
    * at most `limit`, as canonical ids, English hits first. Name, image etc. then come from infoOf(id);
    * the cache keeps English names (exports need them) plus nameDe.
+   * sort 'new' asks the API for the newest cards first. With a filter, text may be empty; the API pre-filters and filterParams/matchesFilter decide exactly.
    * Resolves [] when nothing matches; rejects only if both searches fail (network).
    */
-  async search(text: string, limit = 20): Promise<string[]> {
+  async search(text: string, limit = 20, filter?: CardFilter, sort?: 'new'): Promise<string[]> {
     const q = text.trim();
-    const [en, de] = await Promise.allSettled([this.searchApi(q, limit), this.searchApi(q, limit, 'de')]);
+    const active = filter && isFilterActive(filter) ? filter : undefined;
+    const extra = { ...(active && filterParams(active)), ...(sort && { sort }) };
+    // the TCG banlist is short enough to take whole
+    const num = active?.ban.length ? undefined : limit;
+    const [en, de] = await Promise.allSettled([this.searchApi(q, num, undefined, extra, active), q ? this.searchApi(q, num, 'de', extra, active) : Promise.resolve([])]);
     if (en.status === 'rejected' && de.status === 'rejected') throw en.reason;
-    const enCards = en.status === 'fulfilled' ? en.value : [];
-    const deCards = de.status === 'fulfilled' ? de.value : [];
+    const enCards = withoutPlaceholders(en.status === 'fulfilled' ? en.value : []);
+    const deCards = withoutPlaceholders(de.status === 'fulfilled' ? de.value : []);
     const deName = new Map(deCards.map((c) => [c.id, c.name]));
     this.add(enCards, (c) => deName.get(c.id));
     // German answers carry the English name in name_en; without it, fetch the English data by id
@@ -64,18 +75,30 @@ export class CardNameService {
       });
     }
     this.storage.write(CARD_CACHE_KEY, this.cards());
-    return [...new Set([...enCards, ...deCards].map((c) => String(c.id)))].slice(0, limit);
+    const ids = [...new Set([...enCards, ...deCards].map((c) => String(c.id)))];
+    return (active ? ids.filter((id) => matchesFilter(this.infoOf(id), active)) : ids).slice(0, limit);
   }
 
-  private async searchApi(fname: string, limit: number, language?: 'de'): Promise<ApiCard[]> {
-    await this.throttle();
-    const params: Record<string, string | number> = { fname, num: limit, offset: 0, ...(language && { language }) };
-    try {
-      return ((await firstValueFrom(this.http.get<CardInfoResponse>(CARD_INFO_API, { params }))).data ?? []).slice(0, limit);
-    } catch (e) {
-      // the API answers 400 when no card matches
-      if (e instanceof HttpErrorResponse && e.status === 400) return [];
-      throw e;
+  /**
+   * limit undefined: every match (no num/offset). With a filter the API only pre-filters, so this reads page by page
+   * until `limit` cards pass the exact check or the API has no more.
+   */
+  private async searchApi(fname: string, limit: number | undefined, language?: 'de', extra: Record<string, string> = {}, filter?: CardFilter): Promise<ApiCard[]> {
+    const out: ApiCard[] = [];
+    for (let offset = 0; ; offset += limit ?? 0) {
+      await this.throttle();
+      const params: Record<string, string | number> = { ...extra, ...(fname && { fname }), ...(limit !== undefined && { num: limit, offset }), misc: 'yes', ...(language && { language }) };
+      let data: ApiCard[];
+      try {
+        data = (await firstValueFrom(this.http.get<CardInfoResponse>(CARD_INFO_API, { params }))).data ?? [];
+      } catch (e) {
+        // the API answers 400 when no card matches, also past the last page
+        if (e instanceof HttpErrorResponse && e.status === 400) return out;
+        throw e;
+      }
+      out.push(...(filter ? data.filter((c) => matchesFilter(toInfo(c, String(c.id), ''), filter)) : data));
+      if (limit === undefined) return out;
+      if (!filter || data.length < limit || out.length >= limit) return out.slice(0, limit);
     }
   }
 
@@ -157,6 +180,7 @@ function toInfo(c: ApiCard, id: string, fetchedAt: string): CardInfo {
     priceFetchedAt: fetchedAt,
     canonicalId: String(c.id),
     tcgReleased: isTcgReleased(c),
+    ocgReleased: isOcgReleased(c),
     banTcg: c.banlist_info?.ban_tcg,
     desc: c.desc,
     atk: c.atk,
@@ -167,13 +191,31 @@ function toInfo(c: ApiCard, id: string, fetchedAt: string): CardInfo {
     race: c.race,
     attribute: c.attribute,
     archetype: c.archetype,
+    linkmarkers: c.linkmarkers,
   };
+}
+
+/**
+ * YGOPRODeck sometimes keeps an old placeholder entry (unofficial name, no Konami id) next to the official card,
+ * e.g. "Teardrop the Rikka Empress" and "Teardrop the Rikka Sacred Queen". Drops a hit without konami_id
+ * when another hit with konami_id has the same text, type, ATK and DEF.
+ */
+export function withoutPlaceholders(cards: ApiCard[]): ApiCard[] {
+  const key = (c: ApiCard) => JSON.stringify([c.desc, c.type, c.atk, c.def]);
+  const official = new Set(cards.filter((c) => c.desc && c.misc_info?.[0]?.konami_id).map(key));
+  return cards.filter((c) => !c.desc || c.misc_info?.[0]?.konami_id || !official.has(key(c)));
 }
 
 /** undefined if the response has no misc_info (request without misc=yes). */
 export function isTcgReleased(c: Pick<ApiCard, 'misc_info'>): boolean | undefined {
   const m = c.misc_info?.[0];
   return m ? !!m.formats?.includes('TCG') || !!m.tcg_date : undefined;
+}
+
+/** undefined if the response has no misc_info. */
+export function isOcgReleased(c: Pick<ApiCard, 'misc_info'>): boolean | undefined {
+  const m = c.misc_info?.[0];
+  return m ? !!m.formats?.includes('OCG') || !!m.ocg_date : undefined;
 }
 
 /** YGOPRODeck sends "0.25"; "0.00", empty, junk or missing means no known price. */
@@ -201,7 +243,7 @@ function toInfoMap(raw: unknown): Record<string, CardInfo> {
       const c = v as Partial<Record<keyof CardInfo, unknown>> | null;
       return !!c && str(c.name) && str(c.type) && str(c.frameType) && optStr(c.imageUrl) && optStr(c.imageUrlSmall) &&
         optPrice(c.cardmarketPriceEur) && optPrice(c.tcgplayerPriceUsd) && optStr(c.priceFetchedAt) && optStr(c.canonicalId) && optStr(c.nameDe) &&
-        optBool(c.tcgReleased) && optStr(c.banTcg);
+        optBool(c.tcgReleased) && optBool(c.ocgReleased) && optStr(c.banTcg);
     }),
   ) as Record<string, CardInfo>;
 }

@@ -74,3 +74,41 @@ li.editing.has-own { grid-template-columns: 34px 2.5em minmax(0, 1fr) 3.5em; }
 .group { display: flex; align-items: baseline; gap: var(--cm-space-2); margin: var(--cm-space-4) 0 0; font: 600 var(--cm-text-sm) var(--cm-font-body); letter-spacing: 0.04em; text-transform: uppercase; color: var(--mat-sys-on-surface-variant); }
 .group-qty { font-family: var(--cm-font-mono); }
 .rows.grouped { margin-top: var(--cm-space-2); }
+
+/* grid view: one tile per card with its image, count as a badge */
+.rows.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(96px, 28vw), 1fr)); gap: var(--cm-space-3); }
+.rows.grid li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cm-space-1);
+  margin: 0;
+  padding: 0 0 var(--cm-space-1);
+  border-inline-start: 0;
+  border-bottom: 4px solid color-mix(in srgb, var(--stripe) calc(var(--stripe-opacity, 1) * 100%), transparent);
+}
+.rows.grid .thumb { width: 100%; height: auto; aspect-ratio: 59 / 86; border-radius: 4px; }
+.rows.grid .qty, .rows.grid .own {
+  position: absolute;
+  top: var(--cm-space-1);
+  padding: 0 var(--cm-space-2);
+  border-radius: 999px;
+  background: var(--mat-sys-surface-container-highest);
+}
+.rows.grid .qty { inset-inline-end: var(--cm-space-1); font-size: var(--cm-text-sm); }
+.rows.grid .own { inset-inline-start: var(--cm-space-1); }
+/* the name button is inline by default: make it a box, two lines at most */
+.rows.grid .name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-height: 2.5em;
+  font-size: var(--cm-text-sm);
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rows.grid .type { display: none; }
+.rows.grid .edit { display: grid; grid-template-columns: repeat(2, var(--cm-touch)); justify-content: center; margin: 0; }
+.tw { position: relative; display: block; }

@@ -2,7 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatChipsModule } from '@angular/material/chips';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -15,9 +15,11 @@ import { collectionBackupFileName, createCollectionBackup, mergeCollections, par
 import { CollectionStore } from '../../core/collection/collection.store';
 import { StorageService } from '../../core/storage/storage.service';
 import { classifyCard, kindColorVar } from '../../shared/deck/card-type';
-import { CollectionKindFilter, CollectionSort, CollectionView, filterRows } from './collection-filter';
+import { CollectionSort, CollectionView, filterRows } from './collection-filter';
 import { firstValueFrom } from 'rxjs';
 import { CardSearch } from '../common/card-search/card-search';
+import { CardFilter, matchesFilter } from '../../shared/cards/card-filter';
+import { CardFlags } from '../../shared/ui/card-flags/card-flags';
 import { ImportChoice, ImportDialog, ImportDialogData } from './components/import-dialog/import-dialog';
 import { TranslatePipe } from '../../core/i18n/translate.pipe';
 import { openCardDetail } from '../common/card-detail/open-card-detail';
@@ -35,10 +37,11 @@ const NO_COLOR = 'var(--mat-sys-outline)';
     TranslatePipe,
     PageHeaderDirective,
     CardSearch,
+    CardFlags,
     NgTemplateOutlet,
     MatButtonModule,
     MatButtonToggleModule,
-    MatChipsModule,
+    MatCheckboxModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -63,17 +66,12 @@ export class CollectionPage {
   }
 
   protected readonly view = signal<CollectionView>(this.storage.read(VIEW_KEY) === 'grid' ? 'grid' : 'list');
-  protected readonly query = signal('');
-  protected readonly kinds = signal<CollectionKindFilter[]>([]);
   protected readonly sort = signal<CollectionSort>('name');
+  /** Checked: name and extended filter of the search field filter the collection; unchecked: they search cards to add. */
+  protected readonly local = signal(false);
+  protected readonly criteria = signal<{ query: string; filter: CardFilter | undefined }>({ query: '', filter: undefined });
   protected readonly preview = signal<{ url: string; top: number; left: number } | null>(null);
 
-  protected readonly kindChips: { value: CollectionKindFilter; label: string }[] = [
-    { value: 'monster', label: 'Monster' },
-    { value: 'spell', label: 'Zauber' },
-    { value: 'trap', label: 'Falle' },
-    { value: 'extra', label: 'Extra' },
-  ];
   protected readonly sorts: { value: CollectionSort; label: string }[] = [
     { value: 'name', label: 'Name' },
     { value: 'count', label: 'Anzahl' },
@@ -95,11 +93,17 @@ export class CollectionPage {
         color: kindColorVar(kind) ?? NO_COLOR,
         thumb: info?.imageUrlSmall,
         image: info?.imageUrl,
+        info,
       };
     }),
   );
-  protected readonly rows = computed(() => filterRows(this.allRows(), this.query(), this.kinds(), this.sort()));
-  protected readonly filtering = computed(() => !!this.query().trim() || this.kinds().length > 0);
+  private readonly active = computed(() => (this.local() ? this.criteria() : { query: '', filter: undefined }));
+  protected readonly rows = computed(() => {
+    const { query, filter } = this.active();
+    const rows = filter ? this.allRows().filter((r) => matchesFilter(r.info, filter)) : this.allRows();
+    return filterRows(rows, query, [], this.sort());
+  });
+  protected readonly filtering = computed(() => !!this.active().query || !!this.active().filter);
 
   constructor() {
     void this.store.load().then(() => {
@@ -108,7 +112,8 @@ export class CollectionPage {
     // names and images: the cache has the searched cards already; lookup only fetches what is missing
     effect(() => {
       const ids = [...this.store.entries().keys()];
-      if (ids.length) untracked(() => void this.cards.lookup(ids));
+      // second step: cards cached before link arrows and OCG info were stored (filter and badges need them)
+      if (ids.length) untracked(() => void this.cards.lookup(ids).then(() => this.cards.ensureRegionInfo(ids)));
     });
   }
 
@@ -117,13 +122,8 @@ export class CollectionPage {
     this.storage.write(VIEW_KEY, v);
   }
 
-  protected toggleKind(k: CollectionKindFilter): void {
-    this.kinds.update((ks) => (ks.includes(k) ? ks.filter((x) => x !== k) : [...ks, k]));
-  }
-
   protected resetFilter(): void {
-    this.query.set('');
-    this.kinds.set([]);
+    this.search()?.reset();
   }
 
   protected nameOf(id: string): string {

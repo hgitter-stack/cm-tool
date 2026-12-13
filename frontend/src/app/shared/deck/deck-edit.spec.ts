@@ -45,4 +45,14 @@ describe('deck-edit', () => {
     const ok: Deck = { name: 'ok', main: Array.from({ length: 40 }, (_, i) => String(i)), extra: [], side: [] };
     expect(validateDeck(ok, () => undefined)).toEqual([]);
   });
+
+  it('applies TCG banlist limits instead of 3', () => {
+    const d: Deck = { name: 'b', main: [...Array.from({ length: 40 }, (_, i) => 'x' + i), 'f', 'l', 'l', 's', 's', 's', 'n', 'n', 'n'], extra: [], side: [] };
+    const ban: Record<string, string> = { f: 'Forbidden', l: 'Limited', s: 'Semi-Limited' };
+    expect(validateDeck(d, (id) => id, undefined, (id) => ban[id])).toEqual([
+      { id: 'f', text: 'f: 1× im Deck, die Karte ist verboten (TCG).' },
+      { id: 'l', text: 'l: 2 Exemplare, limitiert (TCG) erlaubt höchstens 1.' },
+      { id: 's', text: 's: 3 Exemplare, semi-limitiert (TCG) erlaubt höchstens 2.' },
+    ]);
+  });
 });

@@ -51,12 +51,19 @@ const SIZE: Record<DeckSection, { min: number; max: number; label: string }> = {
   side: { min: 0, max: 15, label: 'Side Deck' },
 };
 
+/** Copies allowed by TCG banlist status (ban_tcg); anything else 3. */
+const BAN_LIMIT: Record<string, { max: number; text: string }> = {
+  Forbidden: { max: 0, text: '{name}: {qty}× im Deck, die Karte ist verboten (TCG).' },
+  Limited: { max: 1, text: '{name}: {qty} Exemplare, limitiert (TCG) erlaubt höchstens 1.' },
+  'Semi-Limited': { max: 2, text: '{name}: {qty} Exemplare, semi-limitiert (TCG) erlaubt höchstens 2.' },
+};
+
 /**
  * Rule hints, never blocking: 40–60 Main, at most 15 Extra and Side, at most 3 copies per card
- * over all sections. Copies are counted by name (alternate artworks share a name), unknown cards by passcode.
- * shortcut: ignores the banlist (limited/semi-limited), add it once a format/banlist source exists.
+ * over all sections, fewer for cards on the TCG banlist (banOf gives ban_tcg; without it the banlist is ignored).
+ * Copies are counted by name (alternate artworks share a name), unknown cards by passcode.
  */
-export function validateDeck(deck: Deck, nameOf: NameLookup, t: Translate = interpolate): DeckWarning[] {
+export function validateDeck(deck: Deck, nameOf: NameLookup, t: Translate = interpolate, banOf: (id: string) => string | undefined = () => undefined): DeckWarning[] {
   const out: DeckWarning[] = [];
   for (const s of DECK_SECTIONS) {
     const n = deck[s].length;
@@ -72,7 +79,10 @@ export function validateDeck(deck: Deck, nameOf: NameLookup, t: Translate = inte
     else copies.set(key, { id, qty: 1 });
   }
   for (const [key, { id, qty }] of copies) {
-    if (qty > 3) out.push({ id, text: t('{name}: {qty} Exemplare, erlaubt sind höchstens 3.', { name: key.startsWith('id:') ? id : key, qty }) });
+    const name = key.startsWith('id:') ? id : key;
+    const ban = BAN_LIMIT[banOf(id) ?? ''];
+    if (ban && qty > ban.max) out.push({ id, text: t(ban.text, { name, qty }) });
+    else if (qty > 3) out.push({ id, text: t('{name}: {qty} Exemplare, erlaubt sind höchstens 3.', { name, qty }) });
   }
   return out;
 }

@@ -1,8 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
+import { EMPTY_FILTER } from '../../shared/cards/card-filter';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { ApiCard } from './card.model';
-import { API_MIN_GAP_MS, CARD_CACHE_KEY, CARD_INFO_API, CardNameService, PRICE_TTL_MS, isPriceFresh, isTcgReleased, parsePriceEur } from './card-name.service';
+import { API_MIN_GAP_MS, CARD_CACHE_KEY, CARD_INFO_API, CardNameService, PRICE_TTL_MS, isPriceFresh, isTcgReleased, parsePriceEur, withoutPlaceholders } from './card-name.service';
 
 const img = (id: number) => ({
   id,
@@ -199,6 +200,27 @@ describe('CardNameService', () => {
       expect(JSON.parse(localStorage.getItem(CARD_CACHE_KEY)!)['2'].name).toBe('Magician of Faith');
     });
 
+    it('drops an old placeholder entry when the official card is in the same results', async () => {
+      setup();
+      const same = { desc: '2 Level 10 Plant monsters', type: 'XYZ Monster', atk: 3200, def: 3200 };
+      const p = service.search('Teardrop the Rikka');
+      (await searchReq('Teardrop the Rikka')).flush({
+        data: [
+          api(101403041, 'Teardrop the Rikka Empress', { ...same, misc_info: [{ formats: ['OCG'] }] }),
+          api(33779875, 'Teardrop the Rikka Queen', { desc: 'other', type: 'XYZ Monster', atk: 2800, def: 2800, misc_info: [{ konami_id: 15118 }] }),
+          api(94078362, 'Teardrop the Rikka Sacred Queen', { ...same, misc_info: [{ formats: ['OCG'], konami_id: 23852 }] }),
+        ],
+      });
+      (await searchReq('Teardrop the Rikka', 'de')).flush(none, bad);
+      expect(await p).toEqual(['33779875', '94078362']);
+    });
+
+    it('keeps a card without konami_id when no official twin is there', () => {
+      const lone = api(101403041, 'Teardrop the Rikka Empress', { desc: 'x', misc_info: [{ formats: ['OCG'] }] });
+      const other = api(2, 'Other', { desc: 'y', misc_info: [{ konami_id: 1 }] });
+      expect(withoutPlaceholders([lone, other])).toEqual([lone, other]);
+    });
+
     it('finds German names, keeps the English name for exports and stores nameDe', async () => {
       setup();
       const p = service.search('Dunkler Magier');
@@ -258,6 +280,53 @@ describe('CardNameService', () => {
       (await searchReq('xyz')).error(new ProgressEvent('error'));
       (await searchReq('xyz', 'de')).error(new ProgressEvent('error'));
       await expect(offline).rejects.toBeTruthy();
+    });
+
+    it('searches by filter without a name: API pre-filter, exact check after, whole banlist', async () => {
+      setup();
+      const filter = { ...EMPTY_FILTER, kinds: ['spell' as const], ban: ['Limited'] };
+      const res = service.search('', 300, filter);
+      let req: TestRequest | undefined;
+      for (let i = 0; i < 50 && !req; i++) {
+        [req] = http.match((r) => r.url === CARD_INFO_API && r.params.get('banlist') === 'tcg');
+        if (!req) await new Promise((r) => setTimeout(r, 5));
+      }
+      expect(req!.request.params.get('fname')).toBeNull();
+      expect(req!.request.params.get('num')).toBeNull();
+      expect(req!.request.params.get('type')).toBe('Spell Card');
+      req!.flush({ data: [
+        api(1, 'Called by the Grave', { type: 'Spell Card', banlist_info: { ban_tcg: 'Limited' } }),
+        api(2, 'Pot of Greed', { type: 'Spell Card', banlist_info: { ban_tcg: 'Forbidden' } }),
+      ] });
+      expect(await res).toEqual(['1']);
+    });
+
+    const page = async (offset: string) => {
+      for (let i = 0; i < 50; i++) {
+        const [req] = http.match((r) => r.url === CARD_INFO_API && r.params.get('offset') === offset);
+        if (req) return req;
+        await new Promise((r) => setTimeout(r, 5));
+      }
+      throw new Error('no request for offset ' + offset);
+    };
+    const monster = (id: number, atk: number) => api(id, 'M' + id, { type: 'Effect Monster', atk });
+
+    it('reads further pages until enough cards pass the exact check, and caches only those', async () => {
+      setup();
+      const res = service.search('', 2, { ...EMPTY_FILTER, atk: { min: 2000, max: 2500 } });
+      (await page('0')).flush({ data: [monster(1, 3000), monster(2, 2000)] });
+      (await page('2')).flush({ data: [monster(3, 2800), monster(4, 2900)] });
+      (await page('4')).flush({ data: [monster(5, 2500)] });
+      expect(await res).toEqual(['2', '5']);
+      expect(service.infoOf('1')).toBeUndefined();
+    });
+
+    it('keeps the hits when the page after the last one answers 400', async () => {
+      setup();
+      const res = service.search('', 2, { ...EMPTY_FILTER, atk: { min: 2000, max: 2500 } });
+      (await page('0')).flush({ data: [monster(1, 3000), monster(2, 2000)] });
+      (await page('2')).flush(none, bad);
+      expect(await res).toEqual(['2']);
     });
 
     it('drops cache entries with a malformed German name', () => {

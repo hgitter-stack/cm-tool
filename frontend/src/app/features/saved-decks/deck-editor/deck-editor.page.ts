@@ -3,7 +3,9 @@ import { Title } from '@angular/platform-browser';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
+import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -29,7 +31,7 @@ const ALL = { main: true, extra: true, side: true };
 /** Routes /decks/neu and /decks/<id>: build or change a deck, then save it to "Gespeicherte Decks". */
 @Component({
   selector: 'app-deck-editor',
-  imports: [TranslatePipe, RouterLink, PageHeaderDirective, BackLink, MatButtonModule, MatCardModule, MatIconModule, DeckEditBar, DeckList],
+  imports: [TranslatePipe, RouterLink, PageHeaderDirective, BackLink, MatButtonModule, MatCardModule, MatDividerModule, MatIconModule, MatMenuModule, DeckEditBar, DeckList],
   templateUrl: './deck-editor.page.html',
   styleUrl: './deck-editor.page.css',
   host: { '(window:beforeunload)': 'warnOnUnload($event)' },
@@ -56,7 +58,7 @@ export class DeckEditorPage {
   /** Last saved state; the deck is dirty while it differs. */
   private readonly base = signal<{ deck: Deck; tags: string[] }>({ deck: EMPTY, tags: [] });
 
-  protected readonly warnings = computed(() => validateDeck(this.deck(), this.cards.nameOf, (de, p) => this.i18n.t(de, p)));
+  protected readonly warnings = computed(() => validateDeck(this.deck(), this.cards.nameOf, (de, p) => this.i18n.t(de, p), (id) => this.cards.infoOf(id)?.banTcg));
   protected readonly dirty = computed(() => {
     const { deck, tags } = this.base();
     return !sameCards(deck, this.deck()) || deck.name !== this.deck().name || tags.join('\n') !== this.tags().join('\n');
@@ -98,7 +100,8 @@ export class DeckEditorPage {
     this.deck.set(deck);
     this.tags.set(tags);
     this.ready.set(true);
-    void this.cards.lookup([...deck.main, ...deck.extra, ...deck.side]);
+    const ids = [...deck.main, ...deck.extra, ...deck.side];
+    void this.cards.lookup(ids).then(() => this.cards.ensureRegionInfo(ids));
   }
 
   protected applyEdit(e: DeckEdit | Deck): void {

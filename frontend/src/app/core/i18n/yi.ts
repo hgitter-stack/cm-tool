@@ -31,6 +31,9 @@ export const YI: Dict = {
   "Umbenennen": "איבערבאַנאָמען",
   "Rückgängig": "צוריקנעמען",
   "Schließen": "פֿאַרמאַכן",
+  "Karten hinzufügen": "צוגעבן קאַרטן",
+  "Suchergebnisse": "זוך־רעזולטאַטן",
+  "Exportieren": "עקספּאָרטירן",
   "Hinzufügen": "צוגעבן",
   "Übernehmen": "אָננעמען",
   "Überschreiben": "איבערשרײַבן",
@@ -422,7 +425,6 @@ export const YI: Dict = {
   "Karte wird geladen …": "דאָס קאַרטל ווערט געלאָדן …",
   "Zu „{id}“ gibt es keine Kartendaten.": "פֿאַר „{id}“ זײַנען נישטאָ קיין קאַרטל־דאַטן.",
   "Attribut": "אַטריבוט",
-  "Typ/Rasse": "סאָרט",
   "Rang": "ראַנג",
   "Stufe": "מדרגה",
   "Link-Wert": "לינק־ווערט",
@@ -433,4 +435,5 @@ export const YI: Dict = {
   "Alles auf 0 €": "אַלץ אויף 0 €",
   "Echte Preise": "עכטע פּרייזן",
   "Preis für {name} in Euro": "פּרייז פֿאַר {name} אין אייראָ",
+  "Nur im OCG": "נאָר אין OCG",
 };

@@ -9,20 +9,20 @@ import { LanguageService } from '../../../core/i18n/language.service';
 
 const LABELS: Record<DeckSection, string> = { main: 'Main Deck', extra: 'Extra Deck', side: 'Side Deck' };
 
-/** Edit mode: add cards by name. Extra deck monsters go to Extra, everything else to Main, or all to Side. */
+/** Edit mode: add cards by name, hits as a list (side column of the deck editor). Extra deck monsters go to Extra, everything else to Main, or all to Side. */
 @Component({
   selector: 'app-deck-edit-bar',
   imports: [TranslatePipe, CardSearch, MatCheckboxModule],
   template: `
-    <app-card-search (picked)="add($event)" />
     <mat-checkbox [checked]="toSide()" (change)="toSide.set($event.checked)">{{ 'Ins Side Deck legen' | t }}</mat-checkbox>
     <p class="status" role="status">{{ status() }}</p>
+    <app-card-search mode="list" [filterable]="true" (picked)="add($event)" />
   `,
   styles: `
-    :host { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0 var(--cm-space-4); }
-    mat-checkbox { margin-top: var(--cm-space-2); }
-    .status { grid-column: 1 / -1; margin: 0; min-height: 1.4em; font-size: var(--cm-text-sm); color: var(--mat-sys-on-surface-variant); }
-    @media (max-width: 560px) { :host { grid-template-columns: minmax(0, 1fr); } }
+    :host { display: flex; flex-direction: column; }
+    mat-checkbox { margin-inline-start: calc(-1 * var(--cm-space-2)); }
+    .status { order: 1; margin: 0 0 var(--cm-space-2); min-height: 1.4em; font-size: var(--cm-text-sm); color: var(--mat-sys-on-surface-variant); }
+    app-card-search { order: -1; }
   `,
 })
 export class DeckEditBar {

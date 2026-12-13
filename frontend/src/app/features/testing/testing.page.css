@@ -57,15 +57,13 @@ p { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .open-art { transition: none; } .open-art:hover { transform: none; } }
 .none { color: var(--mat-sys-on-surface-variant); }
 
-/* one row, left to right: room for 6 cards of equal size; more cards via +1 make all of them narrower */
+/* left to right, at most 6 cards per row; a 7th card starts a new row */
 .cards {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
   gap: var(--cm-space-3);
 }
 .cards li { display: flex; flex-direction: column; gap: var(--cm-space-2); min-width: 0; }
