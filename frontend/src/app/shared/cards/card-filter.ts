@@ -32,12 +32,14 @@ export interface CardFilter {
   scale: NumRange;
   /** TCG banlist status: Forbidden, Limited, Semi-Limited. */
   ban: string[];
+  /** Text the card's description (English or German) must contain, any case. */
+  text: string;
 }
 
 const OPEN: NumRange = { min: null, max: null };
 export const EMPTY_FILTER: CardFilter = {
   kinds: [], monster: [], ability: [], spell: [], trap: [], attributes: [], races: [],
-  level: OPEN, atk: OPEN, def: OPEN, link: OPEN, markers: [], scale: OPEN, ban: [],
+  level: OPEN, atk: OPEN, def: OPEN, link: OPEN, markers: [], scale: OPEN, ban: [], text: '',
 };
 
 /** API monster types (type=) per group shown in the filter. */
@@ -65,13 +67,13 @@ const monsterOnly = (f: CardFilter) =>
     ![f.level, f.atk, f.def, f.link, f.scale].every(isOpen));
 
 export function isFilterActive(f: CardFilter): boolean {
-  return !!(f.kinds.length || f.spell.length || f.trap.length || f.ban.length) || monsterOnly(f);
+  return !!(f.kinds.length || f.spell.length || f.trap.length || f.ban.length || f.text.trim()) || monsterOnly(f);
 }
 
 /** Number of filter groups in use (for the badge on the filter button). */
 export function activeFilterCount(f: CardFilter): number {
   const lists = [f.kinds, f.monster, f.ability, f.spell, f.trap, f.attributes, f.races, f.markers, f.ban].filter((l) => l.length).length;
-  return lists + [f.level, f.atk, f.def, f.link, f.scale].filter((r) => !isOpen(r)).length;
+  return lists + (f.text.trim() ? 1 : 0) + [f.level, f.atk, f.def, f.link, f.scale].filter((r) => !isOpen(r)).length;
 }
 
 /** Kinds the filter allows; a monster-only filter without kinds means monsters, a spell race means spells, and so on. [] = all. */
@@ -104,6 +106,8 @@ export function matchesFilter(info: CardInfo | undefined, f: CardFilter): boolea
   const kind = kindOf(info.type);
   if (kinds.length && !kinds.includes(kind as FilterKind)) return false;
   if (f.ban.length && !f.ban.includes(info.banTcg ?? '')) return false;
+  const text = f.text.trim().toLowerCase();
+  if (text && ![info.desc, info.descDe].some((d) => d?.toLowerCase().includes(text))) return false;
   if (kind === 'spell') return !f.spell.length || f.spell.includes(info.race ?? '');
   if (kind === 'trap') return !f.trap.length || f.trap.includes(info.race ?? '');
   if (kind !== 'monster') return true;
@@ -147,5 +151,6 @@ export function filterParams(f: CardFilter): Record<string, string> {
     if (f.markers.length) p['linkmarker'] = f.markers.join(',');
   }
   if (f.ban.length) p['banlist'] = 'tcg';
+  if (f.text.trim()) p['desc'] = f.text.trim();
   return p;
 }

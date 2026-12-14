@@ -54,23 +54,26 @@ export class CardNameService {
   async search(text: string, limit = 20, filter?: CardFilter, sort?: 'new'): Promise<string[]> {
     const q = text.trim();
     const active = filter && isFilterActive(filter) ? filter : undefined;
-    const extra = { ...(active && filterParams(active)), ...(sort && { sort }) };
+    const { desc, ...narrow }: Record<string, string> = active ? filterParams(active) : {};
+    // the API joins fname and desc with OR, so with a name only matchesFilter checks the text
+    const extra = { ...narrow, ...(!q && desc && { desc }), ...(sort && { sort }) };
     // the TCG banlist is short enough to take whole
     const num = active?.ban.length ? undefined : limit;
-    const [en, de] = await Promise.allSettled([this.searchApi(q, num, undefined, extra, active), q ? this.searchApi(q, num, 'de', extra, active) : Promise.resolve([])]);
+    const [en, de] = await Promise.allSettled([this.searchApi(q, num, undefined, extra, active), q || desc ? this.searchApi(q, num, 'de', extra, active) : Promise.resolve([])]);
     if (en.status === 'rejected' && de.status === 'rejected') throw en.reason;
     const enCards = withoutPlaceholders(en.status === 'fulfilled' ? en.value : []);
     const deCards = withoutPlaceholders(de.status === 'fulfilled' ? de.value : []);
-    const deName = new Map(deCards.map((c) => [c.id, c.name]));
-    this.add(enCards, (c) => deName.get(c.id));
+    const german = new Map(deCards.map((c) => [c.id, { nameDe: c.name, ...(c.desc && { descDe: c.desc }) }]));
+    const enDesc = new Map(enCards.map((c) => [c.id, c.desc]));
+    this.add(enCards, (c) => german.get(c.id));
     // German answers carry the English name in name_en; without it, fetch the English data by id
-    this.add(deCards.filter((c) => c.name_en).map((c) => ({ ...c, name: c.name_en! })), (c) => deName.get(c.id));
+    this.add(deCards.filter((c) => c.name_en).map((c) => ({ ...c, name: c.name_en!, desc: enDesc.get(c.id) ?? c.desc })), (c) => german.get(c.id));
     const noEnglish = deCards.filter((c) => !c.name_en && !enCards.some((e) => e.id === c.id));
     if (noEnglish.length) {
       await this.load(noEnglish.map((c) => String(c.id)));
       this.cards.update((m) => {
         const next = { ...m };
-        for (const c of noEnglish) if (next[String(c.id)]) next[String(c.id)] = { ...next[String(c.id)], nameDe: c.name };
+        for (const c of noEnglish) if (next[String(c.id)]) next[String(c.id)] = { ...next[String(c.id)], ...german.get(c.id) };
         return next;
       });
     }
@@ -121,21 +124,20 @@ export class CardNameService {
       // the API fails the whole request if one id is unknown, so retry the rest one by one
       for (const id of chunk.filter((id) => !this.infoOf(id)?.canonicalId)) {
         const [card] = await this.fetch([id]);
-        if (card) this.cards.update((m) => ({ ...m, [id]: { ...toInfo(card, id, new Date().toISOString()), ...(m[id]?.nameDe && { nameDe: m[id].nameDe }) } }));
+        if (card) this.cards.update((m) => ({ ...m, [id]: { ...toInfo(card, id, new Date().toISOString()), ...germanOf(m[id]) } }));
       }
     }
     this.storage.write(CARD_CACHE_KEY, this.cards());
   }
 
-  /** English API cards into the cache; keeps a known German name unless nameDeOf gives one. */
-  private add(cards: ApiCard[], nameDeOf: (c: ApiCard) => string | undefined = () => undefined): void {
+  /** English API cards into the cache; keeps a known German name and text unless germanFor gives them. */
+  private add(cards: ApiCard[], germanFor: (c: ApiCard) => German | undefined = () => undefined): void {
     this.cards.update((m) => {
       const found: Record<string, CardInfo> = {};
       const at = new Date().toISOString();
       for (const c of cards) {
         for (const id of [String(c.id), ...(c.card_images ?? []).map((im) => String(im.id))]) {
-          const nameDe = nameDeOf(c) ?? m[id]?.nameDe;
-          found[id] = { ...toInfo(c, id, at), ...(nameDe && { nameDe }) };
+          found[id] = { ...toInfo(c, id, at), ...germanOf(m[id]), ...germanFor(c) };
         }
       }
       return { ...m, ...found };
@@ -164,6 +166,13 @@ export class CardNameService {
     this.nextSlot = Math.max(now, this.nextSlot) + this.minGap;
     if (wait) await new Promise((r) => setTimeout(r, wait));
   }
+}
+
+type German = Pick<CardInfo, 'nameDe' | 'descDe'>;
+
+/** The German fields of a cached card, only those that are known. */
+function germanOf(c: CardInfo | undefined): German {
+  return { ...(c?.nameDe && { nameDe: c.nameDe }), ...(c?.descDe && { descDe: c.descDe }) };
 }
 
 /** Picks the artwork matching the passcode, else the card's first one. */
@@ -242,7 +251,7 @@ function toInfoMap(raw: unknown): Record<string, CardInfo> {
     Object.entries(raw).filter(([, v]) => {
       const c = v as Partial<Record<keyof CardInfo, unknown>> | null;
       return !!c && str(c.name) && str(c.type) && str(c.frameType) && optStr(c.imageUrl) && optStr(c.imageUrlSmall) &&
-        optPrice(c.cardmarketPriceEur) && optPrice(c.tcgplayerPriceUsd) && optStr(c.priceFetchedAt) && optStr(c.canonicalId) && optStr(c.nameDe) &&
+        optPrice(c.cardmarketPriceEur) && optPrice(c.tcgplayerPriceUsd) && optStr(c.priceFetchedAt) && optStr(c.canonicalId) && optStr(c.nameDe) && optStr(c.desc) && optStr(c.descDe) &&
         optBool(c.tcgReleased) && optBool(c.ocgReleased) && optStr(c.banTcg);
     }),
   ) as Record<string, CardInfo>;

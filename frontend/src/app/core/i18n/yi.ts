@@ -436,4 +436,6 @@ export const YI: Dict = {
   "Echte Preise": "עכטע פּרייזן",
   "Preis für {name} in Euro": "פּרייז פֿאַר {name} אין אייראָ",
   "Nur im OCG": "נאָר אין OCG",
+  "Text in der Beschreibung": "טעקסט אין דער באַשרײַבונג",
+  "Beschreibung": "באַשרײַבונג",
 };

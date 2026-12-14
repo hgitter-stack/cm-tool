@@ -41,6 +41,8 @@ export interface CardInfo {
   banTcg?: string;
   /** Effect text as YGOPRODeck sends it; missing in caches from before the card details. */
   desc?: string;
+  /** German effect text, known like nameDe once the card turned up in a German search. */
+  descDe?: string;
   atk?: number;
   def?: number;
   level?: number;

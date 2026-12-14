@@ -76,4 +76,46 @@ describe('CardSearch list mode', () => {
     expect(el.querySelector('.count')).toBeNull();
     vi.useRealTimers();
   });
+
+  it('shows the big card beside a hovered or focused hit and hides it again', async () => {
+    vi.useFakeTimers();
+    const card = { name: 'Alpha', type: 'Effect Monster', frameType: 'effect', imageUrl: 'full/a.jpg', imageUrlSmall: 'small/a.jpg', desc: 'Draw 1 card.' };
+    TestBed.configureTestingModule({
+      providers: [{ provide: CardNameService, useValue: { search: async (q: string) => (q === 'alpha' ? ['a', 'b'] : []), infoOf: (id: string) => ({ ...card, imageUrl: `full/${id}.jpg` }) } }],
+    });
+    const fixture = TestBed.createComponent(CardSearch);
+    fixture.componentRef.setInput('mode', 'list');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const input = el.querySelector('input')!;
+    const type = async (q: string) => {
+      input.value = q;
+      input.dispatchEvent(new Event('input'));
+      await vi.advanceTimersByTimeAsync(350);
+      fixture.detectChanges();
+    };
+    const preview = () => document.querySelector('.card-preview-pane .preview');
+    const fire = (type: string, target: Element) => {
+      target.dispatchEvent(new Event(type));
+      fixture.detectChanges();
+    };
+    await type('alpha');
+    const hit = el.querySelector('.pick')!;
+    expect(preview()).toBeNull();
+    for (const [on, off, target] of [['mouseenter', 'mouseleave', hit], ['focus', 'blur', hit], ['mouseenter', 'wheel', el.querySelector('.list')!]] as const) {
+      fire(on, hit);
+      expect(preview()?.querySelector('img')?.getAttribute('src')).toBe('full/a.jpg');
+      expect(preview()?.textContent).toContain('Draw 1 card.');
+      fire(off, target);
+      expect(preview()).toBeNull();
+    }
+    const other = el.querySelectorAll('.pick')[1];
+    fire('mouseenter', hit);
+    hit.dispatchEvent(new Event('mouseleave'));
+    fire('mouseenter', other);
+    expect([...document.querySelectorAll('.card-preview-pane img')].map((i) => i.getAttribute('src'))).toEqual(['full/b.jpg']);
+    await type('nothing');
+    expect(preview()).toBeNull();
+    vi.useRealTimers();
+  });
 });

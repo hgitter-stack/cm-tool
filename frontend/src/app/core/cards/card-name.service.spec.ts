@@ -301,6 +301,34 @@ describe('CardNameService', () => {
       expect(await res).toEqual(['1']);
     });
 
+    const descReq = async (desc: string | null, language: string | null) => {
+      for (let i = 0; i < 50; i++) {
+        const [req] = http.match((r) => r.params.get('desc') === desc && r.params.get('language') === language);
+        if (req) return req;
+        await new Promise((r) => setTimeout(r, 5));
+      }
+      throw new Error(`no request for desc=${desc} language=${language}`);
+    };
+
+    it('searches the description in English and German without a name, and keeps both texts', async () => {
+      setup();
+      const res = service.search('', 300, { ...EMPTY_FILTER, text: 'monster' });
+      (await descReq('monster', null)).flush({ data: [api(1, 'A', { desc: 'Target 1 monster.' })] });
+      (await descReq('monster', 'de')).flush({ data: [api(1, 'A-de', { name_en: 'A', desc: 'Wähle 1 Monster.' }), api(2, 'B-de', { name_en: 'B', desc: 'Dieses Monster.' })] });
+      expect(await res).toEqual(['1', '2']);
+      expect(service.infoOf('1')).toMatchObject({ desc: 'Target 1 monster.', descDe: 'Wähle 1 Monster.' });
+    });
+
+    it('does not send the description next to a name (the API would OR them) but checks it', async () => {
+      setup();
+      const res = service.search('dragon', 300, { ...EMPTY_FILTER, text: 'banish' });
+      const req = await descReq(null, null);
+      expect(req.request.params.get('fname')).toBe('dragon');
+      req.flush({ data: [api(1, 'Dragon A', { desc: 'Banish 1 card.' }), api(2, 'Dragon B', { desc: 'Draw 1 card.' })] });
+      (await descReq(null, 'de')).flush(none, bad);
+      expect(await res).toEqual(['1']);
+    });
+
     const page = async (offset: string) => {
       for (let i = 0; i < 50; i++) {
         const [req] = http.match((r) => r.url === CARD_INFO_API && r.params.get('offset') === offset);

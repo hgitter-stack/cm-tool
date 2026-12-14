@@ -40,6 +40,18 @@ describe('card filter', () => {
     expect(filterParams({ ...f, kinds: [...f.kinds], trap: ['Counter'] })).toEqual({ type: 'Spell Card,Trap Card', race: 'Quick-Play,Counter' });
   });
 
+  it('matches text in the English or German description', () => {
+    const f = { ...EMPTY_FILTER, text: ' Negate ' };
+    expect(isFilterActive(f)).toBe(true);
+    expect(isFilterActive({ ...EMPTY_FILTER, text: '  ' })).toBe(false);
+    expect(activeFilterCount(f)).toBe(1);
+    expect(filterParams(f)).toEqual({ desc: 'Negate' });
+    expect(matchesFilter({ ...cbtg, desc: 'Banish it, and NEGATE its effects.' }, f)).toBe(true);
+    expect(matchesFilter({ ...ash, desc: 'Draw 1 card.' }, f)).toBe(false);
+    expect(matchesFilter({ ...ash, desc: 'Draw 1 card.', descDe: 'Ziehe 1 Karte.' }, { ...EMPTY_FILTER, text: 'ziehe' })).toBe(true);
+    expect(matchesFilter(ash, f)).toBe(false);
+  });
+
   it('matches monster groups, link arrows and banlist status', () => {
     expect(matchesFilter(ash, { ...EMPTY_FILTER, monster: ['tuner'] })).toBe(true);
     expect(matchesFilter(ash, { ...EMPTY_FILTER, monster: ['link'] })).toBe(false);
