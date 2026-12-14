@@ -349,6 +349,27 @@ describe('CardNameService', () => {
       expect(service.infoOf('1')).toBeUndefined();
     });
 
+    it('leaves out Skill cards and fills the page with the next hits, with and without a filter', async () => {
+      setup();
+      const skill = (id: number) => api(id, 'Skill ' + id, { type: 'Skill Card', frameType: 'skill', desc: 'draw' });
+      const card = (id: number) => api(id, 'Card ' + id, { desc: 'draw' });
+      for (const [text, filter] of [['yugi', undefined], ['', { ...EMPTY_FILTER, text: 'draw' }]] as const) {
+        const res = service.search(text, 2, filter);
+        const of = async (offset: string, language: string | null) => {
+          for (let i = 0; i < 50; i++) {
+            const [req] = http.match((r) => r.params.get('offset') === offset && r.params.get('language') === language);
+            if (req) return req;
+            await new Promise((r) => setTimeout(r, 5));
+          }
+          throw new Error(`no request for offset=${offset} language=${language}`);
+        };
+        (await of('0', 'de')).flush(none, bad);
+        (await of('0', null)).flush({ data: [skill(1), card(2)] });
+        (await of('2', null)).flush({ data: [card(3), card(4)] });
+        expect(await res).toEqual(['2', '3']);
+      }
+    });
+
     it('keeps the hits when the page after the last one answers 400', async () => {
       setup();
       const res = service.search('', 2, { ...EMPTY_FILTER, atk: { min: 2000, max: 2500 } });

@@ -83,8 +83,8 @@ export class CardNameService {
   }
 
   /**
-   * limit undefined: every match (no num/offset). With a filter the API only pre-filters, so this reads page by page
-   * until `limit` cards pass the exact check or the API has no more.
+   * limit undefined: every match (no num/offset). Skill cards are dropped, and with a filter the API only pre-filters,
+   * so this reads page by page until `limit` cards are left or the API has no more.
    */
   private async searchApi(fname: string, limit: number | undefined, language?: 'de', extra: Record<string, string> = {}, filter?: CardFilter): Promise<ApiCard[]> {
     const out: ApiCard[] = [];
@@ -99,9 +99,11 @@ export class CardNameService {
         if (e instanceof HttpErrorResponse && e.status === 400) return out;
         throw e;
       }
-      out.push(...(filter ? data.filter((c) => matchesFilter(toInfo(c, String(c.id), ''), filter)) : data));
+      // Skill cards only exist in Speed Duel; the API cannot leave them out
+      const cards = data.filter((c) => c.frameType !== 'skill');
+      out.push(...(filter ? cards.filter((c) => matchesFilter(toInfo(c, String(c.id), ''), filter)) : cards));
       if (limit === undefined) return out;
-      if (!filter || data.length < limit || out.length >= limit) return out.slice(0, limit);
+      if (data.length < limit || out.length >= limit) return out.slice(0, limit);
     }
   }
 
