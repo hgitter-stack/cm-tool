@@ -39,7 +39,7 @@ const RANGES: Record<RangeKey, string> = { level: 'Stufe / Rang', atk: 'ATK', de
 
 /** One removable chip per active value or range; label parts are German source texts (translate each), range text is literal. */
 export interface FilterChip {
-  key: ListKey | RangeKey;
+  key: ListKey | RangeKey | 'text';
   value?: string;
   parts: string[];
   range?: string;
@@ -56,10 +56,12 @@ export function filterChips(f: CardFilter): FilterChip[] {
     if (min === null && max === null) continue;
     chips.push({ key, parts: [RANGES[key]], range: min === max ? String(min) : min === null ? `≤ ${max}` : max === null ? `≥ ${min}` : `${min}–${max}` });
   }
+  const text = f.text.trim();
+  if (text) chips.push({ key: 'text', parts: ['Beschreibung'], range: `„${text}“` });
   return chips;
 }
 
 export function removeChip(f: CardFilter, c: FilterChip): CardFilter {
-  if (c.value === undefined) return { ...f, [c.key]: EMPTY_FILTER[c.key as RangeKey] };
+  if (c.value === undefined) return { ...f, [c.key]: EMPTY_FILTER[c.key as RangeKey | 'text'] };
   return { ...f, [c.key]: (f[c.key as ListKey] as string[]).filter((v) => v !== c.value) };
 }

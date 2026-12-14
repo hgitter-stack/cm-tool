@@ -1,4 +1,5 @@
-import { Component, ElementRef, computed, effect, inject, input, linkedSignal, output, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, afterRenderEffect, computed, effect, inject, input, linkedSignal, output, signal, viewChild } from '@angular/core';
+import { CdkConnectedOverlay, ConnectedPosition } from '@angular/cdk/overlay';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
@@ -11,6 +12,7 @@ import { CardFilter, EMPTY_FILTER, activeFilterCount, isFilterActive } from '../
 import { CardFlags } from '../../../shared/ui/card-flags/card-flags';
 import { CardFilterPanel } from './card-filter-panel';
 import { FilterChips } from './filter-chips';
+import type { CardInfo } from '../../../shared/deck/deck.model';
 import { classifyCard, kindColorVar } from '../../../shared/deck/card-type';
 import { TranslatePipe } from '../../../core/i18n/translate.pipe';
 import { LanguageService } from '../../../core/i18n/language.service';
@@ -20,6 +22,11 @@ const MIN_CHARS = 3;
 const FILTER_MAX = 300;
 const PAGE = 30;
 type SearchState = { status: 'idle' | 'loading' | 'done' | 'error'; ids: string[] };
+/** Beside the hit, right first; centred on it. */
+const PREVIEW_POSITIONS: ConnectedPosition[] = [
+  { originX: 'end', originY: 'center', overlayX: 'start', overlayY: 'center' },
+  { originX: 'start', originY: 'center', overlayX: 'end', overlayY: 'center' },
+];
 type SortKey = 'relevance' | 'name' | 'atk' | 'def' | 'level' | 'new';
 const SORTS: { value: SortKey; label: string }[] = [
   { value: 'relevance', label: 'Treffer' }, { value: 'name', label: 'Name' }, { value: 'atk', label: 'ATK' },
@@ -34,7 +41,7 @@ const SORTS: { value: SortKey; label: string }[] = [
  */
 @Component({
   selector: 'app-card-search',
-  imports: [TranslatePipe, CardFlags, CardFilterPanel, FilterChips, MatAutocompleteModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule],
+  imports: [TranslatePipe, CdkConnectedOverlay, CardFlags, CardFilterPanel, FilterChips, MatAutocompleteModule, MatButtonModule, MatFormFieldModule, MatIconModule, MatInputModule],
   template: `
     <mat-form-field class="field" subscriptSizing="dynamic">
       @if (filterable()) {
@@ -61,9 +68,9 @@ const SORTS: { value: SortKey; label: string }[] = [
         [matAutocompleteDisabled]="mode() === 'list'"
         (keydown.enter)="enter($event)"
       />
-      <mat-autocomplete #auto="matAutocomplete" autoActiveFirstOption (optionSelected)="pick($event.option.value)">
+      <mat-autocomplete #auto="matAutocomplete" autoActiveFirstOption (optionSelected)="pick($event.option.value)" (closed)="preview.set(null)">
         @for (h of hits(); track h.id) {
-          <mat-option [value]="h.id">
+          <mat-option [value]="h.id" (mouseenter)="showPreview(h.info, $event)" (mouseleave)="preview.set(null)">
             <span class="hit" [style.--stripe]="h.color">
               @if (h.thumb) {
                 <img [src]="h.thumb" alt="" width="24" height="35" loading="lazy" />
@@ -100,10 +107,10 @@ const SORTS: { value: SortKey; label: string }[] = [
           }
         </select>
       </label>
-      <ul class="list" [attr.aria-label]="'Suchergebnisse' | t">
+      <ul class="list" [attr.aria-label]="'Suchergebnisse' | t" (wheel)="preview.set(null)">
         @for (h of hits(); track h.id) {
           <li>
-            <button type="button" class="hit pick" [style.--stripe]="h.color" (click)="pick(h.id)" [attr.aria-label]="('Hinzufügen' | t) + ': ' + (h.nameDe ?? h.name)">
+            <button type="button" class="hit pick" [style.--stripe]="h.color" (click)="pick(h.id)" (mouseenter)="showPreview(h.info, $event)" (mouseleave)="preview.set(null)" (focus)="showPreview(h.info, $event)" (blur)="preview.set(null)" [attr.aria-label]="('Hinzufügen' | t) + ': ' + (h.nameDe ?? h.name)">
               <span class="tw">
                 @if (h.thumb) {
                   <img [src]="h.thumb" alt="" width="34" height="50" loading="lazy" />
@@ -127,6 +134,16 @@ const SORTS: { value: SortKey; label: string }[] = [
       @if (allHits().length > hits().length) {
         <button mat-button type="button" class="more" (click)="shown.set(shown() + page)">{{ 'Mehr anzeigen ({n} weitere)' | t: { n: allHits().length - hits().length } }}</button>
       }
+    }
+    @if (preview(); as p) {
+      <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="p.origin" [cdkConnectedOverlayOpen]="true" [cdkConnectedOverlayPositions]="previewPositions" cdkConnectedOverlayPush [cdkConnectedOverlayViewportMargin]="8" cdkConnectedOverlayPanelClass="card-preview-pane" (detach)="preview.set(null)">
+        <div class="preview" aria-hidden="true">
+          <img [src]="p.url" alt="" loading="lazy" />
+          @if (p.text) {
+            <p>{{ p.text }}</p>
+          }
+        </div>
+      </ng-template>
     }
   `,
   styles: `
@@ -159,6 +176,11 @@ const SORTS: { value: SortKey; label: string }[] = [
     .active { margin-top: var(--cm-space-2); }
     .sort { display: flex; align-items: center; justify-content: flex-end; gap: var(--cm-space-2); margin-bottom: var(--cm-space-1); font-size: var(--cm-text-sm); color: var(--mat-sys-on-surface-variant); }
     .more { align-self: flex-start; margin-top: var(--cm-space-2); }
+    /* the side padding is the gap to the hit */
+    .preview { display: flex; flex-direction: column; gap: var(--cm-space-2); width: 300px; max-height: calc(100vh - 16px); padding-inline: 12px; }
+    .preview img { flex: none; width: 100%; aspect-ratio: 59 / 86; border-radius: 12px; background: var(--mat-sys-surface-container-highest); box-shadow: 0 18px 40px rgb(0 0 0 / 0.45), 0 0 0 1px var(--mat-sys-outline-variant); }
+    .preview p { min-height: 0; overflow: hidden; margin: 0; padding: var(--cm-space-2) var(--cm-space-3); border: 1px solid var(--mat-sys-outline-variant); border-radius: 8px; background: var(--mat-sys-surface-container); color: var(--mat-sys-on-surface); font-size: var(--cm-text-sm); line-height: 1.4; white-space: pre-line; }
+    @media (hover: none) { .preview { display: none; } }
     .sort select { font: inherit; color: var(--mat-sys-on-surface); background: transparent; border: 1px solid var(--mat-sys-outline); border-radius: 6px; padding: 2px 4px; }
   `,
 })
@@ -209,6 +231,10 @@ export class CardSearch {
       const { q, f } = this.request();
       this.criteria.emit({ query: q, filter: f });
     });
+    // from hit to hit the overlay stays open and moves before the new text renders, so place it again with its new height
+    afterRenderEffect(() => {
+      if (this.preview()) this.previewOverlay()?.overlayRef?.updatePosition();
+    });
   }
 
   protected readonly page = PAGE;
@@ -227,6 +253,14 @@ export class CardSearch {
     if (s === 'name') return [...hits].sort((a, b) => (a.nameDe ?? a.name).localeCompare(b.nameDe ?? b.name));
     if (s === 'atk' || s === 'def' || s === 'level') return [...hits].sort((a, b) => (b.info?.[s] ?? -1) - (a.info?.[s] ?? -1));
     return hits;
+  });
+
+  private readonly previewOverlay = viewChild(CdkConnectedOverlay);
+  protected readonly previewPositions = PREVIEW_POSITIONS;
+  /** Big card beside the hovered or focused hit; gone as soon as the hits change. */
+  protected readonly preview = linkedSignal<string, { origin: Element; url: string; text?: string } | null>({
+    source: () => this.hits().map((h) => h.id).join(),
+    computation: () => null,
   });
 
   protected readonly hint = computed(() => {
@@ -249,6 +283,11 @@ export class CardSearch {
 
   focus(): void {
     this.input().nativeElement.focus();
+  }
+
+  protected showPreview(info: CardInfo | undefined, e: Event): void {
+    const url = info?.imageUrl ?? info?.imageUrlSmall;
+    if (url) this.preview.set({ origin: e.currentTarget as Element, url, text: info?.descDe ?? info?.desc });
   }
 
   protected enter(e: Event): void {

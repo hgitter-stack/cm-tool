@@ -43,8 +43,8 @@ interface Fact {
             }
             @if (loading()) {
               <p class="hint">{{ 'Kartentext wird geladen …' | t }}</p>
-            } @else if (c.desc) {
-              <p class="desc">{{ c.desc }}</p>
+            } @else if (c.descDe ?? c.desc; as text) {
+              <p class="desc">{{ text }}</p>
             } @else {
               <p class="hint">{{ 'Kein Kartentext verfügbar.' | t }}</p>
             }

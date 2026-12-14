@@ -510,4 +510,6 @@ export const EN: Dict = {
   "{name}: {qty} Exemplare, semi-limitiert (TCG) erlaubt höchstens 2.": "{name}: {qty} copies, semi-limited (TCG) allows at most 2.",
   "Merkmale": "Abilities",
   "Meine Sammlung": "My collection",
+  "Text in der Beschreibung": "Text in description",
+  "Beschreibung": "Description",
 };

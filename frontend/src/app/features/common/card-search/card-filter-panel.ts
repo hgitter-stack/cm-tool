@@ -27,6 +27,10 @@ import { ABILITY, ATTRIBUTES, BAN, KINDS, ListKey, MARKERS, MONSTER, RACES, Rang
       </fieldset>
     </ng-template>
 
+    <label class="text">
+      <span>{{ 'Text in der Beschreibung' | t }}</span>
+      <input type="search" autocomplete="off" [value]="filter().text" (input)="setText($event)" />
+    </label>
     <section>
       <h3>{{ 'Kartenart' | t }}</h3>
       <ng-container *ngTemplateOutlet="chips; context: { key: 'kinds', opts: kinds }" />
@@ -80,8 +84,8 @@ import { ABILITY, ATTRIBUTES, BAN, KINDS, ListKey, MARKERS, MONSTER, RACES, Rang
   `,
   styles: `
     :host { display: flex; flex-direction: column; gap: var(--cm-space-3); padding: var(--cm-space-3); border: 1px solid var(--mat-sys-outline-variant); border-radius: 8px; }
-    h3, h4, legend { margin: 0 0 var(--cm-space-1); padding: 0; font: 600 var(--cm-text-sm) var(--cm-font-body); color: var(--mat-sys-on-surface-variant); }
-    h3 { text-transform: uppercase; letter-spacing: 0.04em; }
+    h3, h4, legend, .text span { margin: 0 0 var(--cm-space-1); padding: 0; font: 600 var(--cm-text-sm) var(--cm-font-body); color: var(--mat-sys-on-surface-variant); }
+    h3, .text span { text-transform: uppercase; letter-spacing: 0.04em; }
     h4 { margin-top: var(--cm-space-2); }
     .chips { display: flex; flex-wrap: wrap; gap: 4px; }
     .chip { all: unset; box-sizing: border-box; min-height: 30px; padding: 4px 10px; border: 1px solid var(--mat-sys-outline); border-radius: 999px; font-size: var(--cm-text-sm); cursor: pointer; }
@@ -91,7 +95,9 @@ import { ABILITY, ATTRIBUTES, BAN, KINDS, ListKey, MARKERS, MONSTER, RACES, Rang
     .ranges { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--cm-space-2); margin-top: var(--cm-space-2); }
     .range { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; }
     .range legend { width: 100%; }
-    .range input { width: 0; flex: 1; min-width: 0; height: 30px; padding: 0 6px; border: 1px solid var(--mat-sys-outline); border-radius: 6px; background: transparent; color: inherit; font: inherit; }
+    .text { display: flex; flex-direction: column; }
+    .range input { width: 0; flex: 1; min-width: 0; }
+    .range input, .text input { height: 30px; padding: 0 6px; border: 1px solid var(--mat-sys-outline); border-radius: 6px; background: transparent; color: inherit; font: inherit; }
     .pad { display: grid; grid-template-columns: repeat(3, 36px); gap: 4px; }
     .pad .chip { padding: 0; text-align: center; line-height: 28px; }
     .reset { align-self: flex-start; }
@@ -126,6 +132,11 @@ export class CardFilterPanel {
       const list = f[key] as string[];
       return { ...f, [key]: list.includes(v) ? list.filter((x) => x !== v) : [...list, v] };
     });
+  }
+
+  protected setText(e: Event): void {
+    const text = (e.target as HTMLInputElement).value;
+    this.filter.update((f) => ({ ...f, text }));
   }
 
   protected rangeOf(key: RangeKey): NumRange {

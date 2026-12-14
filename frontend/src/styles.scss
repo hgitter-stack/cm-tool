@@ -134,3 +134,6 @@ app-root .page-title > * { min-width: 0; }
 
 /* Yiddish UI (right to left): arrows that point "back" turn around */
 html[dir='rtl'] .rtl-flip { transform: scaleX(-1); }
+
+/* hover preview of the card search: never blocks clicks (the pane sits outside the component) */
+.cdk-overlay-pane.card-preview-pane { pointer-events: none; }
